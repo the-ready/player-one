@@ -12,6 +12,7 @@ import {
   fmtSpan,
   fmtWhen,
   fold,
+  fmtInt,
   haversineKm,
   artistKey,
   artistHead,
@@ -506,7 +507,7 @@ function venueCapHtml(it) {
   const kindLabel = v.kind ? VENUE_KIND_LABEL[v.kind] || v.kind : null;
   const parts = [
     kindLabel,
-    v.capacity ? `約${v.capacity.toLocaleString()}人` : null,
+    v.capacity ? `約${fmtInt(v.capacity)}人` : null,
   ].filter(Boolean);
   return parts.length
     ? `<br><span class="venue-cap">${esc(parts.join("／"))}</span>`
@@ -737,9 +738,9 @@ function priceBlock(it, hasPrice) {
   if (hasPrice && it.priceOfficial && it.priceBest && it.bestSource) {
     const saved = it.priceOfficial - it.priceBest;
     return `<p class="price-compare">
-      <span class="pc-row"><span class="pc-label">通常</span><span class="pc-value"><s>${it.priceOfficial.toLocaleString()}円</s></span></span>
-      <span class="pc-row"><span class="pc-label">${esc(it.bestSource)}</span><span class="pc-value"><b>${it.priceBest.toLocaleString()}円</b>
-        ${saved > 0 ? `<span class="pc-saved">${saved.toLocaleString()}円お得</span>` : ""}</span></span>
+      <span class="pc-row"><span class="pc-label">通常</span><span class="pc-value"><s>${fmtInt(it.priceOfficial)}円</s></span></span>
+      <span class="pc-row"><span class="pc-label">${esc(it.bestSource)}</span><span class="pc-value"><b>${fmtInt(it.priceBest)}円</b>
+        ${saved > 0 ? `<span class="pc-saved">${fmtInt(saved)}円お得</span>` : ""}</span></span>
       ${cond}
       ${detail}
       ${it.priceChecked ? `<span class="pc-checked">${esc(it.priceChecked)} 時点・大人1名</span>` : ""}
@@ -747,7 +748,7 @@ function priceBlock(it, hasPrice) {
   }
   if (hasPrice && it.priceOfficial) {
     return `<p class="price-compare">
-      <span class="pc-row"><span class="pc-label">通常</span><span class="pc-value"><b>${it.priceOfficial.toLocaleString()}円</b></span></span>
+      <span class="pc-row"><span class="pc-label">通常</span><span class="pc-value"><b>${fmtInt(it.priceOfficial)}円</b></span></span>
       ${cond}
       ${detail}
       <span class="pc-checked">他サイトの価格は未確認${it.priceChecked ? `／${esc(it.priceChecked)} 時点` : ""}</span>

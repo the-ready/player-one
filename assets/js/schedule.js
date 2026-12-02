@@ -20,7 +20,7 @@
    CSVには**機械が読める事実**（ISOの日付・時刻・飛び日程・注記）だけを置き、
    人が読む文字列はここで毎回組み立てる。 */
 
-import { fmtSpan, fmtTimes, iso, DAY_MS } from "./util.js";
+import { fmtSpan, fmtTimes, iso, jstYmd, DAY_MS } from "./util.js";
 import {
   TABS,
   STATUS_BY_PHASE,
@@ -36,14 +36,7 @@ import {
    タイムゾーンで「今日」を決めると、同じデータを見ている人どうしで判定が1日
    ずれる（西回りの地域では、日本の8/9の朝がまだ8/8として扱われる）。
    ステータスがこの値だけで決まる以上、基準は**データ側の暦**にそろえる。 */
-const JST_DATE_FMT = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "Asia/Tokyo",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-}); // en-CA は YYYY-MM-DD 形式で返る
-
-export const todayJst = () => JST_DATE_FMT.format(new Date());
+export const todayJst = () => jstYmd(new Date().getTime());
 
 /* ページを開きっぱなしで日付をまたぐと「本日開催」「あと0日」がずれるので、
    タブに戻ってきたタイミングで refreshToday() を呼んで採り直す（main.js）。 */

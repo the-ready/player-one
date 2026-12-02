@@ -4,10 +4,11 @@
    意図的に持たない——「今表示されているのがどのファイルの中身か」が分からなく
    なるほうが、読み込み失敗をそのままエラーとして見せるより有害なため。 */
 
-import { txt, num, int, bool, fold, stableUid } from "./util.js";
+import { txt, num, int, bool, fold, stableUid, jstYmd } from "./util.js";
 import { mapRows, parseCsvObjects } from "./csv.js";
 import { TABS, TAB_ORDER, venueNames } from "./config.js";
 import {
+  TODAY,
   statusOf,
   rankOf,
   displayDate,
@@ -23,15 +24,9 @@ export { TODAY } from "./schedule.js";
 /* 「最終更新日」は日本時間の日付で表示する。
    閲覧者のタイムゾーンで換算すると、同じデータを見ている人どうしで表示が
    1日ずれる（例: 7/26 22:29 UTC のコミットは JST では 7/27）。 */
-const JST_DATE_FMT = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "Asia/Tokyo",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-}); // en-CA は YYYY-MM-DD 形式で返る
 function toJstDate(value) {
   const t = new Date(value);
-  return isNaN(t.getTime()) ? null : JST_DATE_FMT.format(t);
+  return isNaN(t.getTime()) ? null : jstYmd(t.getTime());
 }
 
 /* ---------- 取得 ---------- */
@@ -218,9 +213,38 @@ export function refreshToday() {
    同じ壊れ方を、寿命を1日縮めただけで繰り返すことになる。ゲッタにしておけば
    日付をまたいだあとの再描画（main.js の visibilitychange）で自然に新しくなる。 */
 function defineDerived(out) {
+  /* status と rank は「本日」と行の中身だけで決まるので、本日が変わるまでは答えを覚えておく。
+     並べ替えは比較のたびに rank を、チップの件数は行ごとに status を読むため、1回の描画で
+     同じ行について何十回も日付の計算をやり直していた。日付をまたげば TODAY() が変わり、
+     次に読まれたときに計算し直すので、「読むたびに新しい」という上の約束は変わらない。
+     行の列は読み込み後に書き換えない前提である（書き換えるコードを足すなら、ここも見直すこと）。 */
+  let statusDay = null,
+    status,
+    rankDay = null,
+    rank;
   Object.defineProperties(out, {
-    status: { get: () => statusOf(out), enumerable: true },
-    rank: { get: () => rankOf(out), enumerable: true },
+    status: {
+      get: () => {
+        const today = TODAY();
+        if (statusDay !== today) {
+          status = statusOf(out);
+          statusDay = today;
+        }
+        return status;
+      },
+      enumerable: true,
+    },
+    rank: {
+      get: () => {
+        const today = TODAY();
+        if (rankDay !== today) {
+          rank = rankOf(out);
+          rankDay = today;
+        }
+        return rank;
+      },
+      enumerable: true,
+    },
     dateText: { get: () => displayDate(out), enumerable: true },
   });
 }
@@ -413,6 +437,7 @@ export function theaterMeta(name) {
    毎行に緯度経度を書かせると表記ゆれと座標のずれの温床になる。
    CSV側に値がある行は上書きしない（臨時会場はそちらが正しいため）。 */
 export function resolveVenues() {
+  coordsVersion++; // 座標を埋めるので、座標から引く表（firstRowWithCoords）を作り直させる
   ITEMS.live.forEach((lv) => {
     const v = venueMeta(lv.venue);
     if (!v) return;
@@ -455,14 +480,43 @@ export function pointsForPlace(name) {
   if (t && t.lat != null)
     return [{ name: t.name, area: t.area, lat: t.lat, lng: t.lng, url: t.url }];
   // マスターに無い臨時会場は、その会場を使っている行の座標から代表点を拾う
-  for (const key of TAB_ORDER) {
-    const hit = ITEMS[key].find(
-      (it) => it.lat != null && venueNames(it).includes(name),
+  const hit = firstRowWithCoords(name);
+  return hit
+    ? [{ name, area: hit.area, lat: hit.lat, lng: hit.lng, url: hit.venueUrl }]
+    : [];
+}
+
+/* 会場名 → その会場を使っていて座標を持つ最初の行（タブは TAB_ORDER の順、行はCSVの並び順）。
+   名簿に無い会場のカードを1枚描くたびに、全タブの行を先頭から探していた（約1,400行 × 枚数）ので、
+   1度だけ全行をなめて表にしておく。行の配列が差し替わったとき（読み込み）と、座標が埋まったとき
+   （resolveVenues）に作り直す。 */
+let coordsVersion = 0;
+let rowIdx = { version: -1, src: [], byVenue: new Map() };
+function firstRowWithCoords(name) {
+  const fresh =
+    rowIdx.version === coordsVersion &&
+    TAB_ORDER.every((key, i) => {
+      const s = rowIdx.src[i];
+      return s && s.rows === ITEMS[key] && s.length === ITEMS[key].length;
+    });
+  if (!fresh) {
+    const byVenue = new Map();
+    TAB_ORDER.forEach((key) =>
+      ITEMS[key].forEach((it) => {
+        if (it.lat == null) return;
+        venueNames(it).forEach((v) => {
+          if (!byVenue.has(v)) byVenue.set(v, it);
+        });
+      }),
     );
-    if (hit)
-      return [
-        { name, area: hit.area, lat: hit.lat, lng: hit.lng, url: hit.venueUrl },
-      ];
+    rowIdx = {
+      version: coordsVersion,
+      src: TAB_ORDER.map((key) => ({
+        rows: ITEMS[key],
+        length: ITEMS[key].length,
+      })),
+      byVenue,
+    };
   }
-  return [];
+  return rowIdx.byVenue.get(name) || null;
 }

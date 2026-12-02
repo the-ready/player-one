@@ -7,18 +7,16 @@ export const EXT_ICON = `<svg class="ext-ico" viewBox="0 0 24 24" width="1em" he
 /* CSVの値はそのままHTMLに差し込むので、必ず esc() を通す。タイトルに " を含む行
    （例:『… "World 2"』）があると、素の埋め込みでは aria-label が途中で切れて
    壊れた属性が生えるため。 */
+const ESC_MAP = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;",
+};
+const escChar = (c) => ESC_MAP[c];
 export function esc(s) {
-  return String(s == null ? "" : s).replace(
-    /[&<>"']/g,
-    (c) =>
-      ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;",
-      })[c],
-  );
+  return String(s == null ? "" : s).replace(/[&<>"']/g, escChar);
 }
 
 /* href に入れてよいURLだけを通す。CSVは自分たちで書くものだが、
@@ -74,12 +72,20 @@ export const isFreePrice = (v) => {
    名簿（spots/venues/theaters.csv）と各行の会場表記は書き手が別で、全角半角・大文字小文字・
    空白の有無がゆれるため、同じ場所が別の場所に見えないよう NFKC・小文字化・空白除去でそろえる。
    tools/roster.py の `_norm`（find の照合）と同じ規則。 */
-export const spotKey = (s) =>
-  String(s == null ? "" : s)
-    .normalize("NFKC")
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, "");
+/* カードを1枚描くたびに会場名ごとに引かれる（★の状態・名簿との突き合わせ）。NFKC の正規化は
+   文字列を1から作り直すので、名前ごとに覚える。名前の種類は名簿と行の会場表記で頭打ちになるが、
+   手入力で増え続けないよう上限を置く（下の artistKey と同じ考え方）。 */
+const spotKeyMemo = new Map();
+export const spotKey = (s) => {
+  const raw = String(s == null ? "" : s);
+  let k = spotKeyMemo.get(raw);
+  if (k === undefined) {
+    k = raw.normalize("NFKC").trim().toLowerCase().replace(/\s+/g, "");
+    if (spotKeyMemo.size >= 20000) spotKeyMemo.clear();
+    spotKeyMemo.set(raw, k);
+  }
+  return k;
+};
 // 前方一致用。空白は残す（`東京国際フォーラム ホールE` の区切りを見分けるため。roster.py の `_nfkc`）。
 export const spotFold = (s) =>
   String(s == null ? "" : s)
@@ -139,6 +145,26 @@ export const bool = (v) =>
       .toLowerCase(),
   );
 
+/* 日本時間の暦日（YYYY-MM-DD）。日本は通年 UTC+9 で夏時間が無いので、9時間進めた時刻を UTC として
+   読んだ日付が、そのまま日本の日付になる。
+   Intl.DateTimeFormat に timeZone を渡して求めることもできるが、その初期化はタイムゾーンと暦の
+   データを読み込むぶん重く（遅い端末では数百ms）、モジュールの読み込み時に払うことになるので使わない。
+   読めない時刻は null（西暦 1000〜9999 年の範囲で、Intl の en-CA の書式と同じ文字列になる）。 */
+const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
+export function jstYmd(ms) {
+  const d = new Date(ms + JST_OFFSET_MS);
+  return isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
+}
+
+/* 数の3桁区切り（`1,234`）。Number の toLocaleString() は呼ぶたびに書式の部品を組み立て直すので、
+   同じ既定の設定の書式を1つだけ作って使い回す（出る文字列は toLocaleString() と同じ）。
+   価格と収容人数で、一覧を1回描くあいだに数百回呼ばれる。初めて使うときに作る。 */
+let intFmt = null;
+export function fmtInt(n) {
+  if (!intFmt) intFmt = new Intl.NumberFormat();
+  return intFmt.format(n);
+}
+
 export const iso = (d) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
@@ -157,7 +183,20 @@ export function fmtDateJa(ymd) {
   if (!y || !m || !d) return null;
   return `${y}年${parseInt(m, 10)}月${parseInt(d, 10)}日`;
 }
+/* 同じ日付は何枚ものカードに出る（会期・受付・ほかの会場の一覧）ので、日付ごとに覚える。
+   その日の0時の曜日は、端末のタイムゾーンによらずその暦日の曜日なので、覚えた答えは変わらない。 */
+const dateWdMemo = new Map();
 export function fmtDateWd(ymd) {
+  if (typeof ymd !== "string") return fmtDateWdRaw(ymd);
+  let v = dateWdMemo.get(ymd);
+  if (v === undefined) {
+    v = fmtDateWdRaw(ymd);
+    if (dateWdMemo.size >= 5000) dateWdMemo.clear();
+    dateWdMemo.set(ymd, v);
+  }
+  return v;
+}
+function fmtDateWdRaw(ymd) {
   const base = fmtDateDots(ymd);
   if (!base) return null;
   const t = new Date(ymd + "T00:00:00");
@@ -307,9 +346,31 @@ export function foldWithMap(src) {
   return { text, map, src: s };
 }
 
-/** 照合用にだけ使う軽い正規化（位置対応が要らない場面向け）。 */
+/** 照合用にだけ使う軽い正規化（位置対応が要らない場面向け）。
+    foldWithMap と同じ単位で畳むが、位置の対応表は作らない。検索の索引づくりは全行ぶんの長い文字列を
+    ここへ通すので、使わない対応表（1文字ごとに配列へ1要素）を積むぶんがそのまま無駄になる。
+    単位の切り方を変えるときは、foldWithMap と必ずそろえること（tools/fold_test.mjs が突き合わせる）。 */
 export function fold(src) {
-  return foldWithMap(src).text;
+  const s = String(src == null ? "" : src);
+  let text = "";
+  for (let i = 0; i < s.length; i++) {
+    let unit = s[i];
+    if (
+      isHalfwidthKana(s.charCodeAt(i)) &&
+      i + 1 < s.length &&
+      isVoicedMark(s.charCodeAt(i + 1))
+    ) {
+      unit = s[i] + s[i + 1];
+      i++;
+    }
+    let folded = foldCache.get(unit);
+    if (folded === undefined) {
+      folded = foldUnit(unit);
+      foldCache.set(unit, folded);
+    }
+    text += folded;
+  }
+  return text;
 }
 
 /** 検索語をAND条件の配列に割る。「横浜 ロック」→ ["よこはま","ろっく"]
@@ -350,19 +411,17 @@ export function highlight(src, terms) {
       from = at + term.length;
     }
   }
+  // 当たった区間と当たらなかった区間を交互に出す。エスケープは1文字ごとに決まるので、
+  // 区間をまとめて通しても、1文字ずつ通したときと同じ文字列になる
   let out = "",
-    open = false;
-  for (let i = 0; i < s.length; i++) {
-    if (hits[i] && !open) {
-      out += "<mark>";
-      open = true;
-    } else if (!hits[i] && open) {
-      out += "</mark>";
-      open = false;
-    }
-    out += esc(s[i]);
+    from = 0;
+  for (let i = 1; i <= s.length; i++) {
+    if (i < s.length && hits[i] === hits[from]) continue;
+    const seg = esc(s.slice(from, i));
+    out += hits[from] ? `<mark>${seg}</mark>` : seg;
+    from = i;
   }
-  return open ? out + "</mark>" : out;
+  return out;
 }
 
 /** 会場名はボタンに収まらない長さのことがある（「国立代々木競技場第一体育館」など）。 */

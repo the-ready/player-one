@@ -30,7 +30,7 @@ import {
   PARKING_KINDS,
   EVENT_PARKING_KINDS,
 } from "./config.js";
-import { spotKey, spotFold } from "./util.js";
+import { spotKey, spotFold, fmtInt } from "./util.js";
 import { isFavSpot, favSpotNames } from "./state.js";
 
 const SUBVENUE_SEP = /[\s（(【[・/／:：]/;
@@ -289,7 +289,7 @@ export function branchesOfChain(chain) {
 export function spotFacts(e) {
   return [
     e.kindLabel,
-    e.capacity ? `収容 約${e.capacity.toLocaleString()}人` : null,
+    e.capacity ? `収容 約${fmtInt(e.capacity)}人` : null,
     e.area,
   ]
     .filter(Boolean)

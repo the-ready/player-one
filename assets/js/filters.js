@@ -100,13 +100,33 @@ export function seriesSiblings(it, members = []) {
   if (!it.seriesId) return [];
   // まとめたカードの仲間は、同じカードの施設の並びに出ているので「他の会場」には数えない
   const same = new Set(members.map((m) => m.key));
-  return ITEMS[it.tab]
-    .filter(
-      (x) => x.seriesId === it.seriesId && x.key !== it.key && !same.has(x.key),
-    )
+  return seriesRows(it.tab, it.seriesId)
+    .filter((x) => x.key !== it.key && !same.has(x.key))
     .sort((a, b) =>
       (a.startDate || "9999") < (b.startDate || "9999") ? -1 : 1,
     );
+}
+
+/* series_id → そのシリーズの行（CSVの並び順のまま）。シリーズを持つカードを1枚描くたびに、
+   そのタブの全行から同じ series_id を探していた（カード表面の集計と「くわしく」の一覧で2回）ので、
+   タブごとに1度だけ表にしておく。行の配列は読み込みのたびに差し替わるので、参照か長さが
+   変わったときに作り直す。 */
+const seriesIdx = new Map(); // タブ -> { rows, length, bySeries }
+function seriesRows(tabKey, seriesId) {
+  const rows = ITEMS[tabKey] || [];
+  let idx = seriesIdx.get(tabKey);
+  if (!idx || idx.rows !== rows || idx.length !== rows.length) {
+    const bySeries = new Map();
+    rows.forEach((x) => {
+      if (!x.seriesId) return;
+      const list = bySeries.get(x.seriesId);
+      if (list) list.push(x);
+      else bySeries.set(x.seriesId, [x]);
+    });
+    idx = { rows, length: rows.length, bySeries };
+    seriesIdx.set(tabKey, idx);
+  }
+  return idx.bySeries.get(seriesId) || [];
 }
 // シリーズ内の他公演にだけ出ている枠を、このカードからも気づけるようにするための集計。
 export function seriesHighlights(it, members = []) {
@@ -358,57 +378,97 @@ export function withDistances(items, st) {
    その軸自身の選択は数えるときだけ外す（軸の中は OR なので、外さないと
    すでに選んだチップ以外がすべて0に見えてしまう）。 */
 export function facetCounts(tab, st, items) {
-  const out = {};
-  tab.facets.forEach((f) => {
-    const pool = items.filter(
-      (it) =>
-        matchesQuery(st, it) &&
-        matchesDate(st, it) &&
-        matchesFacets(tab, st, it, f.id) &&
-        matchesFlags(tab, st, it) &&
-        matchesEndedFlag(st, it) &&
-        matchesArea(st, it),
-    );
-    const tally = {};
-    pool.forEach((it) =>
-      f.get(it).forEach((v) => {
-        tally[v] = (tally[v] || 0) + 1;
-      }),
-    );
-    out[f.id] = tally;
-  });
-  return out;
+  return chipCounts(tab, st, items).facets;
 }
 
 export function flagCounts(tab, st, items) {
-  const out = {};
-  tab.flags.forEach((f) => {
-    // showEnded は「立てると何件増えるか」を数えたいので、既定非表示の判定
-    // （matchesEndedFlag）自体は外し、代わりに終了行だけを対象にする。
-    if (f.id === "showEnded") {
-      out[f.id] = items.filter(
-        (it) =>
-          matchesQuery(st, it) &&
-          matchesDate(st, it) &&
-          matchesFacets(tab, st, it) &&
-          matchesFlags(tab, st, it) &&
-          matchesArea(st, it) &&
-          hasEnded(it),
-      ).length;
-      return;
-    }
-    out[f.id] = items.filter(
-      (it) =>
-        matchesQuery(st, it) &&
-        matchesDate(st, it, f.id === "guestOnly" || undefined) &&
-        matchesFacets(tab, st, it) &&
-        matchesFlags(tab, st, it, f.id) &&
-        matchesEndedFlag(st, it) &&
-        matchesArea(st, it) &&
-        f.test(it, FLAG_HELPERS),
-    ).length;
+  return chipCounts(tab, st, items).flags;
+}
+
+/* 軸のチップと特別チップの件数を、行を1度だけなめて数える。
+
+   数え方の定義は次のとおりで、どれも「いま効いている条件のうち、自分のぶんだけを外して数える」。
+     軸のチップ     … 検索語・日程・ほかの軸・特別チップ・終了の既定非表示・場所
+     特別チップ     … 検索語・日程・すべての軸・ほかの特別チップ・終了の既定非表示・場所 ＋ そのチップ自身の判定
+                       （「出演あり」だけは、まだ立っていなくても日程の出演日しぼりを効かせる。matchesGuestDay）
+     終了のものも表示 … 立てると何件増えるかを数えたいので、終了の既定非表示だけを外し、終了した行だけを数える
+
+   チップごとに全行を絞り直すと、検索語の照合や日程の判定を、チップの数（十数個）だけ繰り返す
+   ことになる。行ごとに「どの条件に落ちたか」を1度だけ求めれば、どのチップに数えるかは
+   そこから決まる：軸に2つ以上落ちた行・立っている特別チップに2つ以上落ちた行は、どのチップにも
+   数えない（外せるのは自分のぶん1つだけなので）。 */
+export function chipCounts(tab, st, items) {
+  const facets = {};
+  tab.facets.forEach((f) => {
+    facets[f.id] = {};
   });
-  return out;
+  const flags = {};
+  tab.flags.forEach((f) => {
+    flags[f.id] = 0;
+  });
+  const tally = (f, it) =>
+    f.get(it).forEach((v) => {
+      facets[f.id][v] = (facets[f.id][v] || 0) + 1;
+    });
+
+  const terms = st.q ? searchTerms(st.q) : [];
+  const hasRange = !!(st.rangeStart && st.rangeEnd);
+  const guestOn = !!(st.flags && st.flags.guestOnly);
+  const chosen = tab.facets.filter((f) => st.sets[f.id].size);
+  const countsEnded = tab.flags.some((f) => f.id === "showEnded");
+  const others = tab.flags.filter((f) => f.id !== "showEnded");
+  const onFlags = others.filter((f) => st.flags[f.id]);
+  const offFlags = others.filter((f) => !st.flags[f.id]);
+
+  for (const it of items) {
+    // 検索語・日程の会期・場所は、どのチップの件数にも効く
+    if (terms.length && !terms.every((t) => it._fold.includes(t))) continue;
+    if (hasRange && !matchesSpan(st, it)) continue;
+    if (!matchesArea(st, it)) continue;
+    // 期間の中に出演日があるか（「出演あり」を数えるときは、立っていなくても効かせる）
+    const guestDay = !hasRange || matchesGuestDay(st, it, true);
+    const dateOk = !guestOn || guestDay;
+
+    let missedFacet = null,
+      facetMisses = 0;
+    for (const f of chosen) {
+      const sel = st.sets[f.id];
+      if (f.get(it).some((v) => sel.has(v))) continue;
+      missedFacet = f;
+      if (++facetMisses > 1) break;
+    }
+    if (facetMisses > 1) continue;
+
+    let flagMisses = 0;
+    for (const f of onFlags) {
+      if (f.test(it, FLAG_HELPERS)) continue;
+      if (++flagMisses > 1) break;
+    }
+    if (flagMisses > 1) continue;
+
+    const ended = hasEnded(it);
+    const endedOk = st.flags.showEnded || !ended;
+
+    if (dateOk && !flagMisses && endedOk) {
+      if (missedFacet) tally(missedFacet, it);
+      else tab.facets.forEach((f) => tally(f, it));
+    }
+    if (facetMisses) continue; // 特別チップは、すべての軸に合う行だけを数える
+    // 立っている特別チップに1つ落ちた行は、そのチップ自身の判定に落ちているので、どこにも数えない
+    if (flagMisses) continue;
+    if (countsEnded && dateOk && ended) flags.showEnded++;
+    if (!endedOk) continue;
+
+    for (const f of onFlags)
+      if (f.id === "guestOnly" ? guestDay : dateOk) flags[f.id]++;
+    for (const f of offFlags)
+      if (
+        (f.id === "guestOnly" ? guestDay : dateOk) &&
+        f.test(it, FLAG_HELPERS)
+      )
+        flags[f.id]++;
+  }
+  return { facets, flags };
 }
 
 /** 会場ピッカー用。いま効いている他の条件のもとで、会場ごとに何件あるか。 */

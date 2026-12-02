@@ -21,8 +21,7 @@ import {
   withinArea,
   withDistances,
   sortItems,
-  facetCounts,
-  flagCounts,
+  chipCounts,
 } from "./filters.js";
 import { cardHtml, chainRowHtml, ICON as CAL_ICON } from "./cards.js";
 import {
@@ -696,8 +695,7 @@ export function renderFilterChips() {
   const tab = curTab(),
     st = curState();
   const items = ITEMS[tab.key];
-  const fCounts = facetCounts(tab, st, items);
-  const gCounts = flagCounts(tab, st, items);
+  const { facets: fCounts, flags: gCounts } = chipCounts(tab, st, items);
   const body = document.getElementById("catBody");
   if (!body) return;
 

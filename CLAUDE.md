@@ -141,6 +141,8 @@ CSP（`Content-Security-Policy` の meta）も直す。直さないと、ブラ�
 
 ```bash
 node tools/lineup_test.mjs                  # データの繋ぎ・検索・シート（DOM不要）
+node tools/csv_parse_test.mjs               # CSVパーサが、1文字ずつ読む素直な実装と同じ結果になるか（規則を突く入力・実データ・乱数。DOM不要）
+node tools/fold_test.mjs                    # 検索の畳み込み：索引用（fold）とハイライト用（foldWithMap）がずれないこと・highlight の包み方（DOM不要）
 node tools/tab_carry_test.mjs               # タブ切替での絞り込みの持ち越し（DOM不要）
 node tools/query_state_test.mjs             # URL（?f= ?cats= ?from= ?map=）の改ざんに耐えるか：継承プロパティ・実在しない日付・範囲外の地図（DOM不要）
 node tools/sw_test.mjs                      # sw.js が本体を HTTP キャッシュ越しに取らないこと（install は reload・裏の再取得は no-cache。ブラウザ不要）
