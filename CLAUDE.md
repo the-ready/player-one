@@ -62,6 +62,7 @@ python3 tools/backfill_parking_test.py # 駐車場の列の追加と、名簿の
 python3 tools/shell_list_test.py   # sw.js の SHELL と index.html の modulepreload が assets/js の中身と一致するか
 python3 tools/overlay_width_test.py # 中央寄せの浮かせ部品（toast・地図の読み込み表示）が width を持つか（短い文が半分で折り返さない）
 python3 tools/lineup_carry_test.py # フェスの日割りが週をまたいで消えないこと（持ち越し・差し替え・失ったら diff_data が止める）
+python3 tools/pane_hide_test.py    # 表示していないタブのパネルの隠し方（描画だけ止める）が、CSS の宣言・HTML の形・JS の見分け（isShown / inHiddenPane）でそろっているか
 ```
 
 上の一覧は手で並べているため漏れる（実際 `diff_data_test.py` と `festival_gate_test.py` が漏れていた）。
@@ -127,6 +128,14 @@ done
 > 収集スキルはリポジトリ内の `.claude/skills/` からプロジェクトスキルとして直接読まれている。
 > 複製を運用に戻すなら、ここに「複製の手動同期」を10番目として足すこと
 > ——古い複製が呼ばれると、列の規則だけが先週のままになる。
+
+### 「表示されているか」を JS で見る
+
+表示していないタブのパネルは `display:none` ではなく、レイアウトを持ったまま描画だけを止めて隠している
+（`app.css` の `#mainContent > [hidden]`。タブを戻すたびのレイアウトのやり直しを無くすため。`docs/DESIGN.md` 第10.5節）。
+**隠れたタブの中の要素は `offsetParent` を持ち、幅も 0 にならない。** `offsetParent !== null` や `offsetWidth` だけで
+「見えている」と判断しないこと。フォーカスの戻し先は `isShown`（`ui-popover.js`）、一覧の詰め直しは `inHiddenPane`（`grid-fit.js`）を通す。
+`python3 tools/pane_hide_test.py` が、直接 `offsetParent` を見るコードを止める。
 
 ### `assets/js/` にモジュールを足す
 

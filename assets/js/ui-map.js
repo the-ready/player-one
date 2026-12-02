@@ -43,6 +43,7 @@ import {
   trapTab,
   setBackgroundInert,
   openerElement,
+  isShown,
 } from "./ui-popover.js";
 import {
   geoPrecheckError,
@@ -421,7 +422,7 @@ export function closeMapSheet() {
   // ポップアップごと閉じている。非表示の要素にはフォーカスが当たらないので、
   // その場合は「エリア」ボタンに戻す（キーボード操作で迷子にしない）。
   const back =
-    mapReturnFocus && mapReturnFocus.offsetParent !== null
+    mapReturnFocus && isShown(mapReturnFocus)
       ? mapReturnFocus
       : document.getElementById("sortLocBtn");
   if (back && typeof back.focus === "function") back.focus();
@@ -602,9 +603,7 @@ function placeParking(name) {
 function placeHeadStar(name, chain) {
   if (chain) return "";
   const spots = matchSpots(name);
-  return spots.length === 1
-    ? starBtnHtml(spots[0].name, { head: true })
-    : "";
+  return spots.length === 1 ? starBtnHtml(spots[0].name, { head: true }) : "";
 }
 
 /* 見出しの横に置けない★。複数に当たるとき（`A／B`）は場所ごとの★を並べる（どの場所の★かは
@@ -723,7 +722,7 @@ export function closePlaceSheet({ noBack = false } = {}) {
     return;
   }
   const back =
-    placeReturnFocus && placeReturnFocus.offsetParent !== null
+    placeReturnFocus && isShown(placeReturnFocus)
       ? placeReturnFocus
       : document.getElementById("sortLocBtn");
   if (back && typeof back.focus === "function") back.focus();

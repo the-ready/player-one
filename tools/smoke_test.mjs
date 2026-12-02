@@ -88,6 +88,79 @@ for (const [tab, btn, list] of [
 await page.click("#tabEventBtn");
 await page.waitForTimeout(500);
 
+// --- 表示していないタブのパネルは、見えず・場所を取らず・読み上げにもフォーカスにも出ない
+// パネルは display:none ではなく、レイアウトを持ったまま描画だけを止めて隠している
+// （app.css の #mainContent > [hidden]。設計書 第10.5節）。display:none と同じ見え方・使われ方に
+// なっていることを、3タブとも一度描いたあとの状態で見る（書き方の崩れは tools/pane_hide_test.py）
+{
+  const panes = await page.evaluate(() => {
+    const main = document.getElementById("mainContent");
+    const shown = [...main.children].filter((p) => !p.hidden);
+    const hidden = [...main.children].filter((p) => p.hidden);
+    const btn = document.querySelector("#movieList .card button");
+    btn?.focus();
+    return {
+      shown: shown.map((p) => p.id),
+      heights: hidden.map((p) => p.getBoundingClientRect().height),
+      // main の高さ＝表示中のパネルの高さ（隠れたパネルがページを伸ばしていない）
+      mainH: main.getBoundingClientRect().height,
+      shownH: shown[0]?.getBoundingClientRect().height,
+      cards: hidden.map((p) => p.querySelectorAll(".card").length),
+      visible: hidden.map((p) =>
+        typeof p.checkVisibility === "function"
+          ? p.checkVisibility({ visibilityProperty: true })
+          : getComputedStyle(p).display !== "none",
+      ),
+      focusStayedOut: !document.activeElement?.closest("#moviePane"),
+      // 画面に出ている文字に、隠れたタブのカードの題名が混ざっていない
+      leaked: [...document.querySelectorAll("#movieList .title")]
+        .slice(0, 5)
+        .map((t) => t.textContent.trim())
+        .filter((t) => t.length > 6 && document.body.innerText.includes(t))
+        .filter(
+          (t) =>
+            ![...document.querySelectorAll("#list .title")].some(
+              (e) => e.textContent.trim() === t,
+            ),
+        ),
+    };
+  });
+  check(
+    "表示中のパネルは1つだけ",
+    panes.shown.length === 1 && panes.shown[0] === "eventPane",
+    panes.shown.join(","),
+  );
+  check(
+    "隠れたパネルは描いたカードを持ったまま、高さ0で見えない",
+    panes.cards.every((n) => n > 0) &&
+      panes.heights.every((h) => h === 0) &&
+      panes.visible.every((v) => v === false),
+    `カード ${panes.cards.join("/")}枚・高さ ${panes.heights.join("/")}`,
+  );
+  check(
+    "隠れたパネルがページの高さを伸ばしていない",
+    Math.abs(panes.mainH - panes.shownH) < 0.01,
+    `main ${panes.mainH} / 表示中 ${panes.shownH}`,
+  );
+  check("隠れたパネルの中のボタンにフォーカスが入らない", panes.focusStayedOut);
+  check(
+    "隠れたパネルの文字が画面の文字に混ざらない",
+    panes.leaked.length === 0,
+    panes.leaked.join(" / "),
+  );
+  const cdp = await page.context().newCDPSession(page);
+  const { nodes } = await cdp.send("Accessibility.getFullAXTree");
+  const tabpanels = nodes
+    .filter((n) => !n.ignored && n.role?.value === "tabpanel")
+    .map((n) => n.name?.value);
+  check(
+    "読み上げに出るタブのパネルは表示中の1つだけ",
+    tabpanels.length === 1,
+    tabpanels.join(","),
+  );
+  await cdp.detach();
+}
+
 // --- 検索（日本語の正規化とAND）
 const search = async (q) => {
   await page.fill("#q", q);

@@ -48,7 +48,7 @@ import {
 import { isFavSpotItem, favChainGroups, chainNamesOf } from "./spots.js";
 import { isFavArtistItem, performersOf } from "./artists.js";
 import { schedulePhase } from "./schedule.js";
-import { fitGrid, refitCard, watchGrid } from "./grid-fit.js";
+import { fitGrid, refitCard, refitIfResized, watchGrid } from "./grid-fit.js";
 
 /* ---------- 通知（共有のフォールバックなど） ---------- */
 export function toast(msg) {
@@ -188,13 +188,19 @@ function artHintHtml(entries) {
    描画以外でDOMの属性を直接書き換える操作（♡・★の付け外し）は、モデルの状態も
    変えるため、次に組み立てるHTMLは前回と違う。したがって必ず差し替わる。 */
 const lastListHtml = new WeakMap();
+// 直前の renderList が、差し替えずに残した一覧（差し替えたときは null）。doRefresh が、残した一覧の
+// 幅が変わっていないかを確かめるのに使う
+let keptList = null;
 function setListHtml(listEl, html) {
   if (
     lastListHtml.get(listEl) === html &&
     !listEl.querySelector(".desc.open") &&
     !listEl.contains(document.activeElement)
-  )
+  ) {
+    keptList = listEl;
     return;
+  }
+  keptList = null;
   listEl.innerHTML = html;
   lastListHtml.set(listEl, html);
 }
@@ -928,10 +934,16 @@ export function onRefresh(fn) {
 }
 
 function doRefresh(opts) {
+  keptList = null;
   renderList();
   renderFilterChips();
   renderAppliedBar();
   syncTabCounts();
   uiHooks.forEach((fn) => fn());
+  /* 一覧を差し替えなかったときは、カードの位置を詰め直すきっかけ（中身の差し替えの通知）が来ない。
+     タブを戻しただけの描画がこれにあたり、隠れている間に画面の幅が変わっていれば、列数が前のままに
+     なる。幅が変わっていたときだけ引き直す（grid-fit.js の refitIfResized）。差し替えたときは
+     中身の差し替えの通知で詰め直すので、ここでは何もしない。 */
+  if (keptList) refitIfResized(keptList);
   if (opts.url !== false) syncUrl(!!opts.push);
 }

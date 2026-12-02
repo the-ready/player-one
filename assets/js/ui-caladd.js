@@ -20,6 +20,7 @@ import {
   trapTab,
   closePopover,
   openerElement,
+  isShown,
 } from "./ui-popover.js";
 
 const el = {};
@@ -124,8 +125,7 @@ export function closeCalAddSheet() {
   document.body.style.overflow = "";
   setBackgroundInert(false);
   currentItem = null;
-  const back =
-    returnFocus && returnFocus.offsetParent !== null ? returnFocus : null;
+  const back = returnFocus && isShown(returnFocus) ? returnFocus : null;
   if (back && typeof back.focus === "function") back.focus();
   returnFocus = null;
 }

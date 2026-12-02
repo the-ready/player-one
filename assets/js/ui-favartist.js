@@ -29,6 +29,7 @@ import {
   trapTab,
   closePopover,
   openerElement,
+  isShown,
 } from "./ui-popover.js";
 import { showToast, hideToast, revealFav } from "./ui-favspot.js";
 
@@ -278,7 +279,7 @@ export function closeArtistSheet({ noBack = false, go = false } = {}) {
     return;
   }
   const back =
-    sheetReturn && sheetReturn.isConnected && sheetReturn.offsetParent !== null
+    sheetReturn && sheetReturn.isConnected && isShown(sheetReturn)
       ? sheetReturn
       : document.getElementById("catBtn");
   if (back && typeof back.focus === "function") back.focus();

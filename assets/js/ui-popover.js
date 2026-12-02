@@ -40,6 +40,14 @@ export function openerElement() {
   return a;
 }
 
+/** その要素が画面に出ているか（シートを閉じたあと、フォーカスを戻せる相手か）。
+    display:none の中の要素は offsetParent を持たない。表示していないタブのパネルは、レイアウトを
+    捨てないよう display:none ではなく描画だけを止めて隠している（app.css の #mainContent > [hidden]）ので、
+    その中の要素は offsetParent を持つ。パネルの hidden 属性も併せて見ないと、別のタブへ移ったあとに
+    閉じたシートが、見えていないカードのボタンへフォーカスを戻そうとして、行き場を失う。 */
+export const isShown = (el) =>
+  el.offsetParent !== null && !el.closest("#mainContent > [hidden]");
+
 /** 表示中でフォーカスを受け取れる要素だけを、DOM順で拾う。 */
 export function focusableIn(root) {
   return Array.from(
@@ -260,9 +268,7 @@ export function closePopover() {
     return;
   }
   const back =
-    returnFocus && returnFocus.offsetParent !== null
-      ? returnFocus
-      : el.btns[currentPopover];
+    returnFocus && isShown(returnFocus) ? returnFocus : el.btns[currentPopover];
   currentPopover = null;
   clearTimeout(settleTimer);
   el.backdrop.hidden = true;

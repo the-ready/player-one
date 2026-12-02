@@ -1822,6 +1822,29 @@ input[type="search"]:focus-visible {
   margin: 0 auto;
   padding: 1.8rem clamp(1rem, 4vw, 3rem) 2.5rem;
 }
+/* 表示していないタブのパネルは、display:none にせず、中身の描画だけを止めて隠す。
+   display:none はレイアウトの結果を捨てるので、タブを戻すたびに約500枚ぶんのスタイル計算と
+   レイアウトを最初からやり直すことになる（遅い端末では1回に数秒かかる）。content-visibility:hidden は
+   結果を持ったまま描画を止めるので、中身が変わっていなければ、戻したときにやり直しが起きない。
+
+   隠れている間の見え方・使われ方は display:none のときと同じにしてある。
+     高さ0・はみ出しを切る … ページの高さに含めない（スクロール位置・フッターの位置が変わらない）
+     visibility:hidden     … 読み上げ・Tab移動・ページ内検索の対象から、パネルごと外す
+                              （content-visibility だけだと、空のタブパネルが読み上げに残る）
+     content-visibility    … 中身のスタイル計算・レイアウト・描画を、隠れている間は行わない
+                              （裏で届いたWebフォントや空の色の変化で、見えていない一覧まで計算し直さない）
+   content-visibility が使えないブラウザでは、この規則ごと読まれず、これまでどおり hidden 属性の
+   display:none で隠れる。隠れたパネルの中の要素は offsetParent を持つので、JS が「表示されているか」を
+   見るときはパネルの hidden 属性も併せて見る（ui-popover.js の isShown・grid-fit.js の inHiddenPane）。 */
+@supports (content-visibility: hidden) {
+  #mainContent > [hidden] {
+    display: block;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    content-visibility: hidden;
+  }
+}
 .grid {
   --row-gap: 1.6rem;
   display: grid;

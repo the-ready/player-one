@@ -117,9 +117,15 @@ function apply(kids, plan, prev) {
   }));
 }
 
+/* 表示していないタブの一覧か。隠れたパネルは display:none ではなく、レイアウトを持ったまま描画だけを
+   止めている（app.css の #mainContent > [hidden]）ので、幅は 0 にならない。幅を読むと、止めてある
+   中身のレイアウトをその場で走らせることにもなるため、幅より先に hidden 属性で見分ける。 */
+const inHiddenPane = (grid) => !!grid.closest("#mainContent > [hidden]");
+
 export function fitGrid(grid) {
-  // 非表示のタブは幅が 0。列数が読めないので、表示されたとき（ResizeObserver）に引き直す
-  if (!grid.offsetWidth) return;
+  // 表示していないタブの一覧は詰めない（display:none で隠すブラウザでは幅が 0 で、列数も読めない）。
+  // 表示されたとき（ResizeObserver と refitIfResized）に、幅が変わっていれば引き直す
+  if (inHiddenPane(grid) || !grid.offsetWidth) return;
   const kids = [...grid.children];
   if (!kids.some((k) => k.classList.contains("card"))) {
     unpackGrid(grid);
@@ -192,15 +198,22 @@ export function refitCard(grid, card) {
   m.applied = apply(m.kids, planPacking(m.items, m.cols, m.gap), m.applied);
 }
 
+/* 幅が、最後に詰めたときから変わっていれば引き直す。自分が高さを変えたときの通知では引き直さない。
+   ResizeObserver のほか、一覧を差し替えずに表示し直したとき（render.js の doRefresh）にも呼ぶ。
+   隠れている間に画面の幅が変わったタブを、表示した時点で確実に引き直すためである
+   （描画を止めて隠したパネルの中の要素に、表示し直したとき通知が来るかどうかを、ブラウザの実装に
+   頼らない）。 */
+export function refitIfResized(grid) {
+  if (inHiddenPane(grid)) return;
+  if (grid.offsetWidth !== lastWidth.get(grid)) fitGrid(grid);
+}
+
 /* 一覧の中身が差し替わったとき・幅が変わったとき・Webフォントが届いたときに引き直す。
    中身の差し替え（innerHTML）は描画前に走るマイクロタスクで拾うので、
    詰める前の並びが一瞬映ることはない。 */
 export function watchGrid(grid) {
   new MutationObserver(() => fitGrid(grid)).observe(grid, { childList: true });
-  new ResizeObserver(() => {
-    // 自分が高さを変えたときの通知は無視する（幅が変わったときだけ引き直す）
-    if (grid.offsetWidth !== lastWidth.get(grid)) fitGrid(grid);
-  }).observe(grid);
+  new ResizeObserver(() => refitIfResized(grid)).observe(grid);
   document.fonts?.ready?.then(() => fitGrid(grid));
   fitGrid(grid);
 }

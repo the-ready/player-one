@@ -37,6 +37,7 @@ import {
   trapTab,
   closePopover,
   openerElement,
+  isShown,
 } from "./ui-popover.js";
 import { hideToast, toggleSpot, flushFavChange } from "./ui-favspot.js";
 import {
@@ -349,9 +350,7 @@ export function closeFavManage({ pass = false } = {}) {
   flushFavChange();
   if (pass) return;
   const back =
-    manageReturn &&
-    manageReturn.isConnected &&
-    manageReturn.offsetParent !== null
+    manageReturn && manageReturn.isConnected && isShown(manageReturn)
       ? manageReturn
       : document.getElementById("catBtn");
   if (back && typeof back.focus === "function") back.focus();

@@ -18,6 +18,7 @@ import {
   focusableIn,
   closePopover,
   openerElement,
+  isShown,
 } from "./ui-popover.js";
 import { buildBoard } from "./onboard.js";
 
@@ -585,7 +586,7 @@ export function closeWeekly(opts = {}) {
   }
   // 開いた元（日付のボタン）が残っていればそこへ。自動で開いたときは本文の先頭へ
   const back =
-    returnFocus && returnFocus.isConnected && returnFocus.offsetParent !== null
+    returnFocus && returnFocus.isConnected && isShown(returnFocus)
       ? returnFocus
       : document.getElementById("mainContent");
   if (back) {
