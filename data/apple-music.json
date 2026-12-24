@@ -141,6 +141,11 @@
       "checked": "2026-08-29",
       "url": "https://music.apple.com/jp/artist/%E3%82%A2%E3%83%AC%E3%83%83%E3%82%BD/432464201"
     },
+    "Anna": {
+      "checked": "2026-12-25",
+      "url": "",
+      "why": "同名の候補が3件（別アーティストの可能性）"
+    },
     "Aooo": {
       "checked": "2026-08-27",
       "url": "https://music.apple.com/jp/artist/aooo/1765443078"
@@ -225,6 +230,10 @@
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/boy-soda/1504035943"
     },
+    "BRADIO": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/bradio/718356270"
+    },
     "BRAIZE": {
       "checked": "2026-08-29",
       "url": "https://music.apple.com/jp/artist/braize/1438743296"
@@ -248,6 +257,11 @@
     "Been Stellar (US)": {
       "checked": "2026-10-16",
       "url": "https://music.apple.com/jp/artist/been-stellar/1089027566"
+    },
+    "Blood Orange": {
+      "checked": "2026-12-25",
+      "url": "",
+      "why": "同名の候補が4件（別アーティストの可能性）"
     },
     "Blue Mash": {
       "checked": "2026-10-30",
@@ -393,6 +407,11 @@
       "checked": "2026-08-29",
       "url": "https://music.apple.com/jp/artist/dj-komori/275699000"
     },
+    "DJ New Action!": {
+      "checked": "2026-12-25",
+      "url": "",
+      "why": "候補なし（Apple Music に登録が無い可能性）"
+    },
     "DJ OZMA": {
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/dj-ozma/131607673"
@@ -419,6 +438,11 @@
     "DJやついいちろう(エレキコミック)": {
       "checked": "2026-08-27",
       "url": "https://music.apple.com/jp/artist/dj%E3%82%84%E3%81%A4%E3%81%84%E3%81%84%E3%81%A1%E3%82%8D%E3%81%86/647147488"
+    },
+    "DJガッツいわせ with スベリィ・マーキュリー": {
+      "checked": "2026-12-25",
+      "url": "",
+      "why": "候補なし（Apple Music に登録が無い可能性）"
     },
     "DJダイノジ": {
       "checked": "2026-08-27",
@@ -467,9 +491,23 @@
       "checked": "2026-10-09",
       "url": "https://music.apple.com/jp/artist/dizzy-sunfist/704055702"
     },
+    "Doona": {
+      "checked": "2026-12-25",
+      "url": "",
+      "why": "同名の候補が2件（別アーティストの可能性）"
+    },
+    "Dragon Ash": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/dragon-ash/158242074"
+    },
     "Dungeoneering": {
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/dungeoneering/1895907652"
+    },
+    "DÉ DÉ MOUSE": {
+      "checked": "2026-12-25",
+      "url": "",
+      "why": "候補なし（Apple Music に登録が無い可能性）"
     },
     "EGO-WRAPPIN'": {
       "checked": "2026-08-27",
@@ -610,10 +648,19 @@
       "url": "",
       "why": "同名の候補が3件（別アーティストの可能性）"
     },
+    "GRAPEVINE": {
+      "checked": "2026-12-25",
+      "url": "",
+      "why": "同名の候補が2件（別アーティストの可能性）"
+    },
     "GeTO [RO JACK for COUNTDOWN JAPAN 26/27優勝アーティスト]": {
       "checked": "2026-12-04",
       "url": "",
       "why": "候補なし（Apple Music に登録が無い可能性）"
+    },
+    "Geloomy": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/geloomy/1739505414"
     },
     "Girls²": {
       "checked": "2026-09-25",
@@ -674,6 +721,10 @@
     "HOLLY HUMBERSTONE": {
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/%E3%83%9B%E3%83%AA%E3%83%BC-%E3%83%8F%E3%83%B3%E3%83%90%E3%83%BC%E3%82%B9%E3%83%88%E3%83%BC%E3%83%B3/1495433177"
+    },
+    "HUGEN": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/hugen/1741204349"
     },
     "HUMBE": {
       "checked": "2026-08-13",
@@ -810,6 +861,11 @@
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/juice-juice/623197059"
     },
+    "KAKASHI": {
+      "checked": "2026-12-25",
+      "url": "",
+      "why": "同名の候補が2件（別アーティストの可能性）"
+    },
     "KANA-BOON": {
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/kana-boon/633973271"
@@ -896,6 +952,10 @@
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/kvi-baba/1413556966"
     },
+    "LACCO TOWER": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/lacco-tower/394862726"
+    },
     "LAGWAGON": {
       "checked": "2026-10-02",
       "url": "https://music.apple.com/jp/artist/lagwagon/13505765"
@@ -909,9 +969,17 @@
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/latin-mafia/1566074159"
     },
+    "LAUSBUB": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/lausbub/1567153021"
+    },
     "LE SSERAFIM": {
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/le-sserafim/1616740364"
+    },
+    "LEGO BIG MORL": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/lego-big-morl/279399888"
     },
     "LEMI": {
       "checked": "2026-08-29",
@@ -1024,6 +1092,10 @@
     "MAN WITH A MISSION": {
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/man-with-a-mission/424817976"
+    },
+    "MASS OF THE FERMENTING DREGS": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/mass-of-the-fermenting-dregs/270350271"
     },
     "MAYSON's PARTY": {
       "checked": "2026-08-13",
@@ -1161,9 +1233,17 @@
       "checked": "2026-08-27",
       "url": "https://music.apple.com/jp/artist/nexz/1719566463"
     },
+    "NIKO NIKO TAN TAN": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/niko-niko-tan-tan/1537496611"
+    },
     "NOMELON NOLEMON": {
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/nomelon-nolemon/1576692494"
+    },
+    "NUBIYAN TWIST": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/%E3%83%8C%E3%83%93%E3%83%A4%E3%83%B3-%E3%83%84%E3%82%A4%E3%82%B9%E3%83%88/932010388"
     },
     "NUMB": {
       "checked": "2026-10-09",
@@ -1240,6 +1320,10 @@
       "checked": "2026-11-06",
       "url": "https://music.apple.com/jp/artist/onephony/1692884863"
     },
+    "Ovall": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/ovall/363589467"
+    },
     "PALM": {
       "checked": "2026-10-09",
       "url": "https://music.apple.com/jp/artist/palm/1433986296"
@@ -1256,6 +1340,10 @@
     },
     "PAS TASTA": {
       "checked": "2026-08-29",
+      "url": "https://music.apple.com/jp/artist/pas-tasta/1603013989"
+    },
+    "PAS TASTA (DJ SET)": {
+      "checked": "2026-12-25",
       "url": "https://music.apple.com/jp/artist/pas-tasta/1603013989"
     },
     "PENDULUM": {
@@ -1320,10 +1408,22 @@
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/pixxie/274378997"
     },
+    "QOOPIE": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/qoopie/1572241453"
+    },
     "REAL McCOY": {
       "checked": "2026-08-13",
       "url": "",
       "why": "大小文字を無視すると候補が4件"
+    },
+    "REGA": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/rega/571136462"
+    },
+    "REJAY": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/rejay/1725112306"
     },
     "REJAY × Andr": {
       "checked": "2026-08-13",
@@ -1353,10 +1453,18 @@
       "url": "",
       "why": "同名の候補が2件（別アーティストの可能性）"
     },
+    "Redhair Rosy": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/redhair-rosy/1770444493"
+    },
     "Reol": {
       "checked": "2026-10-30",
       "url": "",
       "why": "同名の候補が2件（別アーティストの可能性）"
+    },
+    "Rhythmic Toy World": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/rhythmic-toy-world/630127530"
     },
     "Rol3ert": {
       "checked": "2026-08-13",
@@ -1387,6 +1495,10 @@
       "checked": "2026-10-09",
       "url": "",
       "why": "同名の候補が2件（別アーティストの可能性）"
+    },
+    "SHAKALABBITS": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/shakalabbits/216076418"
     },
     "SHANK": {
       "checked": "2026-08-13",
@@ -1505,6 +1617,10 @@
       "checked": "2026-12-18",
       "url": "https://music.apple.com/jp/artist/sweet-steady/1729116371"
     },
+    "SYAYOS": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/syayos/1775122415"
+    },
     "Sara Landry": {
       "checked": "2026-08-29",
       "url": "https://music.apple.com/jp/artist/sara-landry/1332641349"
@@ -1521,6 +1637,10 @@
       "checked": "2026-08-13",
       "url": "",
       "why": "同名の候補が2件（別アーティストの可能性）"
+    },
+    "Still Crying": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/still-crying/1853809375"
     },
     "Suchmos": {
       "checked": "2026-08-13",
@@ -1562,6 +1682,10 @@
       "checked": "2026-10-30",
       "url": "https://music.apple.com/jp/artist/tetora/1713898621"
     },
+    "THE BACK HORN": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/the-back-horn/129406978"
+    },
     "THE BAWDIES": {
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/the-bawdies/422556083"
@@ -1582,6 +1706,11 @@
     "THE ORAL CIGARETTES": {
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/the-oral-cigarettes/684141729"
+    },
+    "THE SPELLBOUND × BOOM BOOM SATELLITES": {
+      "checked": "2026-12-25",
+      "url": "",
+      "why": "候補なし（Apple Music に登録が無い可能性）"
     },
     "THE STROKES": {
       "checked": "2026-08-13",
@@ -1677,6 +1806,10 @@
       "url": "",
       "why": "同名の候補が2件（別アーティストの可能性）"
     },
+    "The Gentle Flower.": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/the-gentle-flower/1600188432"
+    },
     "The Martinez Brothers": {
       "checked": "2026-08-29",
       "url": "",
@@ -1710,6 +1843,20 @@
     "Trooper Salute": {
       "checked": "2026-08-27",
       "url": "https://music.apple.com/jp/artist/trooper-salute/1750855818"
+    },
+    "Tyrkouaz": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/tyrkouaz/1583457257"
+    },
+    "UA": {
+      "checked": "2026-12-25",
+      "url": "",
+      "why": "同名の候補が7件（別アーティストの可能性）"
+    },
+    "UNCHAIN": {
+      "checked": "2026-12-25",
+      "url": "",
+      "why": "同名の候補が5件（別アーティストの可能性）"
     },
     "UNFAIR RULE": {
       "checked": "2026-08-13",
@@ -1788,6 +1935,10 @@
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/wienners/466703611"
     },
+    "Wool & The Pants": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/wool-the-pants/1452232584"
+    },
     "WurtS": {
       "checked": "2026-10-30",
       "url": "https://music.apple.com/jp/artist/wurts/1539148264"
@@ -1804,6 +1955,10 @@
     "XngHan&Xoul": {
       "checked": "2026-11-20",
       "url": "https://music.apple.com/jp/artist/xnghan-xoul/1827385997"
+    },
+    "YOGEE NEW WAVES": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/yogee-new-waves/852954837"
     },
     "YONA YONA WEEKENDERS": {
       "checked": "2026-08-13",
@@ -1846,9 +2001,17 @@
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/zilqy/1841924484"
     },
+    "Zα SAVAGE": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/z%CE%B1-savage/1807437882"
+    },
     "[Alexandros]": {
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/alexandros/350239299"
+    },
+    "a flood of circle": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/a-flood-of-circle/259107077"
     },
     "aY trainee": {
       "checked": "2026-09-25",
@@ -1887,10 +2050,28 @@
       "checked": "2026-10-30",
       "url": "https://music.apple.com/jp/artist/berry-meet/1670545308"
     },
+    "caico": {
+      "checked": "2026-12-25",
+      "url": "",
+      "why": "同名の候補が3件（別アーティストの可能性）"
+    },
+    "cephalo": {
+      "checked": "2026-12-25",
+      "url": "",
+      "why": "同名の候補が2件（別アーティストの可能性）"
+    },
+    "chouchou merged syrups.": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/chouchou-merged-syrups/736615456"
+    },
     "coldrain": {
       "checked": "2026-08-13",
       "url": "",
       "why": "同名の候補が5件（別アーティストの可能性）"
+    },
+    "downt": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/downt/1587817383"
     },
     "dustbox": {
       "checked": "2026-10-09",
@@ -1918,6 +2099,11 @@
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/flumpool/570402072"
     },
+    "fox capture plan": {
+      "checked": "2026-12-25",
+      "url": "",
+      "why": "同名の候補が2件（別アーティストの可能性）"
+    },
     "go!go!vanillas": {
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/go-go-vanillas/671623880"
@@ -1941,6 +2127,10 @@
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/ilife/1578837625"
     },
+    "iVy": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/ivy/1755334957"
+    },
     "imase": {
       "checked": "2026-12-18",
       "url": "https://music.apple.com/jp/artist/imase/1598758503"
@@ -1958,6 +2148,10 @@
       "checked": "2026-11-20",
       "url": "",
       "why": "同名の候補が3件（別アーティストの可能性）"
+    },
+    "jizue": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/jizue/346096517"
     },
     "jo0ji": {
       "checked": "2026-08-13",
@@ -1990,6 +2184,10 @@
       "url": "",
       "why": "同名の候補が6件（別アーティストの可能性）"
     },
+    "maya ongaku": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/maya-ongaku/1679284988"
+    },
     "mgk": {
       "checked": "2026-08-13",
       "url": "",
@@ -2004,6 +2202,10 @@
       "checked": "2026-10-30",
       "url": "",
       "why": "同名の候補が2件（別アーティストの可能性）"
+    },
+    "mudy on the 昨晩": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/mudy-on-the-%E6%98%A8%E6%99%A9/275114709"
     },
     "muk [RO JACK for COUNTDOWN JAPAN 26/27優勝アーティスト]": {
       "checked": "2026-12-04",
@@ -2045,9 +2247,23 @@
       "url": "",
       "why": "同名の候補が7件（別アーティストの可能性）"
     },
+    "saccharin": {
+      "checked": "2026-12-25",
+      "url": "",
+      "why": "同名の候補が2件（別アーティストの可能性）"
+    },
     "sanetii": {
       "checked": "2026-12-18",
       "url": "https://music.apple.com/jp/artist/sanetii/1653076745"
+    },
+    "sidenerds": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/sidenerds/1730879793"
+    },
+    "siraph": {
+      "checked": "2026-12-25",
+      "url": "",
+      "why": "同名の候補が2件（別アーティストの可能性）"
     },
     "spike shoes": {
       "checked": "2026-10-09",
@@ -2062,10 +2278,33 @@
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/syudou/1437504637"
     },
+    "the band apart": {
+      "checked": "2026-12-25",
+      "url": "",
+      "why": "同名の候補が2件（別アーティストの可能性）"
+    },
+    "the bercedes menz": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/the-bercedes-menz/1620146581"
+    },
+    "the cabs": {
+      "checked": "2026-12-25",
+      "url": "",
+      "why": "同名の候補が2件（別アーティストの可能性）"
+    },
     "the奥歯's": {
       "checked": "2026-10-30",
       "url": "",
       "why": "候補なし（Apple Music に登録が無い可能性）"
+    },
+    "toconoma": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/toconoma/404107847"
+    },
+    "tricot": {
+      "checked": "2026-12-25",
+      "url": "",
+      "why": "同名の候補が2件（別アーティストの可能性）"
     },
     "tuki.": {
       "checked": "2026-10-30",
@@ -2074,6 +2313,10 @@
     "w.o.d.": {
       "checked": "2026-08-27",
       "url": "https://music.apple.com/jp/artist/w-o-d/1330079263"
+    },
+    "wanbed": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/wanbed/1835654211"
     },
     "xiexie": {
       "checked": "2026-11-06",
@@ -2092,6 +2335,14 @@
     "¥ØU$UK€ ¥UK1MAT$U": {
       "checked": "2026-08-29",
       "url": "https://music.apple.com/jp/artist/%C2%A5%C3%B8u%24uk%E2%82%AC-%C2%A5uk1mat%24u/1830360631"
+    },
+    "österreich": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/osterreich/973579088"
+    },
+    "ผ้าอ้อม99999": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/%E0%B8%9C-%E0%B8%B2%E0%B8%AD-%E0%B8%AD%E0%B8%A199999/1721492085"
     },
     "≒JOY": {
       "checked": "2026-10-30",
@@ -2117,6 +2368,11 @@
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/%E3%81%82%E3%81%84%E3%81%BF%E3%82%87%E3%82%93/1165017710"
     },
+    "あらかじめ決められた恋人たちへ": {
+      "checked": "2026-12-25",
+      "url": "",
+      "why": "同名の候補が2件（別アーティストの可能性）"
+    },
     "いぎなり東北産": {
       "checked": "2026-09-25",
       "url": "https://music.apple.com/jp/artist/%E3%81%84%E3%81%8E%E3%81%AA%E3%82%8A%E6%9D%B1%E5%8C%97%E7%94%A3/1586407152"
@@ -2124,6 +2380,10 @@
     "おいしくるメロンパン": {
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/%E3%81%8A%E3%81%84%E3%81%97%E3%81%8F%E3%82%8B%E3%83%A1%E3%83%AD%E3%83%B3%E3%83%91%E3%83%B3/1179928265"
+    },
+    "おとなりにぎんが計画": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/%E3%81%8A%E3%81%A8%E3%81%AA%E3%82%8A%E3%81%AB%E3%81%8E%E3%82%93%E3%81%8C%E8%A8%88%E7%94%BB/1677975777"
     },
     "かいりきベア": {
       "checked": "2026-10-30",
@@ -2140,6 +2400,10 @@
     "くるり": {
       "checked": "2026-08-27",
       "url": "https://music.apple.com/jp/artist/%E3%81%8F%E3%82%8B%E3%82%8A/105025123"
+    },
+    "こぴ": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/%E3%81%93%E3%81%B4/1456089080"
     },
     "さらさ": {
       "checked": "2026-08-13",
@@ -2215,6 +2479,11 @@
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/%E3%82%82%E3%82%82%E3%81%84%E3%82%8D%E3%82%AF%E3%83%AD%E3%83%BC%E3%83%90%E3%83%BCz/448294481"
     },
+    "やさしいみらい": {
+      "checked": "2026-12-25",
+      "url": "",
+      "why": "同名の候補が2件（別アーティストの可能性）"
+    },
     "ゆず": {
       "checked": "2026-12-18",
       "url": "",
@@ -2231,6 +2500,15 @@
     "アキシブproject": {
       "checked": "2026-11-06",
       "url": "https://music.apple.com/jp/artist/%E3%82%A2%E3%82%AD%E3%82%B7%E3%83%96project/983878994"
+    },
+    "アルカラ": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/%E3%82%A2%E3%83%AB%E3%82%AB%E3%83%A9/336713475"
+    },
+    "アルルカン": {
+      "checked": "2026-12-25",
+      "url": "",
+      "why": "同名の候補が2件（別アーティストの可能性）"
     },
     "アンジュルム": {
       "checked": "2026-08-13",
@@ -2285,6 +2563,10 @@
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/%E3%82%B5%E3%82%AB%E3%83%8A%E3%82%AF%E3%82%B7%E3%83%A7%E3%83%B3/252312257"
     },
+    "サニーデイ・サービス": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/%E3%82%B5%E3%83%8B%E3%83%BC%E3%83%87%E3%82%A4-%E3%82%B5%E3%83%BC%E3%83%93%E3%82%B9/548184495"
+    },
     "サバシスター": {
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/%E3%82%B5%E3%83%90%E3%82%B7%E3%82%B9%E3%82%BF%E3%83%BC/1636835538"
@@ -2330,6 +2612,14 @@
       "checked": "2026-10-30",
       "url": "https://music.apple.com/jp/artist/%E3%82%BB%E3%82%AB%E3%83%B3%E3%83%89%E3%83%90%E3%83%83%E3%82%AB%E3%83%BC/1685795635"
     },
+    "タデクイ": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/%E3%82%BF%E3%83%87%E3%82%AF%E3%82%A4/1732961212"
+    },
+    "テレビ大陸音頭": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/%E3%83%86%E3%83%AC%E3%83%93%E5%A4%A7%E9%99%B8%E9%9F%B3%E9%A0%AD/1734175273"
+    },
     "トゲナシトゲアリ": {
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/%E3%83%88%E3%82%B2%E3%83%8A%E3%82%B7%E3%83%88%E3%82%B2%E3%82%A2%E3%83%AA/1688539273"
@@ -2337,6 +2627,10 @@
     "トップシークレットマン": {
       "checked": "2026-09-25",
       "url": "https://music.apple.com/jp/artist/%E3%83%88%E3%83%83%E3%83%97%E3%82%B7%E3%83%BC%E3%82%AF%E3%83%AC%E3%83%83%E3%83%88%E3%83%9E%E3%83%B3/1513255370"
+    },
+    "ドミコ": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/%E3%83%89%E3%83%9F%E3%82%B3/942898176"
     },
     "ドラマチックレコード": {
       "checked": "2026-11-06",
@@ -2386,6 +2680,10 @@
     "ヒトリエ": {
       "checked": "2026-10-30",
       "url": "https://music.apple.com/jp/artist/%E3%83%92%E3%83%88%E3%83%AA%E3%82%A8/775877009"
+    },
+    "ビレッジマンズストア": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/%E3%83%93%E3%83%AC%E3%83%83%E3%82%B8%E3%83%9E%E3%83%B3%E3%82%BA%E3%82%B9%E3%83%88%E3%82%A2/343237011"
     },
     "ファントムシータ": {
       "checked": "2026-08-13",
@@ -2438,6 +2736,10 @@
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/%E3%83%A2%E3%83%8A%E3%82%AD/1878550824"
     },
+    "モーモールルギャバン": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/%E3%83%A2%E3%83%BC%E3%83%A2%E3%83%BC%E3%83%AB%E3%83%AB%E3%82%AE%E3%83%A3%E3%83%90%E3%83%B3/335747248"
+    },
     "ヤバイTシャツ屋さん": {
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/%E3%83%A4%E3%83%90%E3%82%A4t%E3%82%B7%E3%83%A3%E3%83%84%E5%B1%8B%E3%81%95%E3%82%93/1166360819"
@@ -2453,6 +2755,10 @@
     "リーガルリリー": {
       "checked": "2026-10-30",
       "url": "https://music.apple.com/jp/artist/%E3%83%AA%E3%83%BC%E3%82%AC%E3%83%AB%E3%83%AA%E3%83%AA%E3%83%BC/1361500740"
+    },
+    "ルサンチマン": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/%E3%83%AB%E3%82%B5%E3%83%B3%E3%83%81%E3%83%9E%E3%83%B3/1534254490"
     },
     "レキシ": {
       "checked": "2026-10-16",
@@ -2560,6 +2866,11 @@
       "url": "",
       "why": "候補なし（Apple Music に登録が無い可能性）"
     },
+    "宇宙ネコ子": {
+      "checked": "2026-12-25",
+      "url": "",
+      "why": "同名の候補が2件（別アーティストの可能性）"
+    },
     "宮本浩次": {
       "checked": "2026-08-13",
       "url": "",
@@ -2592,6 +2903,10 @@
       "url": "",
       "why": "同名の候補が2件（別アーティストの可能性）"
     },
+    "座布団忍者": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/%E5%BA%A7%E5%B8%83%E5%9B%A3%E5%BF%8D%E8%80%85/1828883781"
+    },
     "忘れらんねえよ": {
       "checked": "2026-09-25",
       "url": "https://music.apple.com/jp/artist/%E5%BF%98%E3%82%8C%E3%82%89%E3%82%93%E3%81%AD%E3%81%88%E3%82%88/393304431"
@@ -2599,6 +2914,11 @@
     "怒髪天": {
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/%E6%80%92%E9%AB%AA%E5%A4%A9/291534566"
+    },
+    "思い出野郎Aチーム": {
+      "checked": "2026-12-25",
+      "url": "",
+      "why": "大小文字を無視すると候補が2件"
     },
     "愛乙女★DOLL": {
       "checked": "2026-11-06",
@@ -2612,10 +2932,18 @@
       "checked": "2026-08-27",
       "url": "https://music.apple.com/jp/artist/%E6%89%93%E9%A6%96%E7%8D%84%E9%96%80%E5%90%8C%E5%A5%BD%E4%BC%9A/201607388"
     },
+    "揺れるは幽霊": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/%E6%8F%BA%E3%82%8C%E3%82%8B%E3%81%AF%E5%B9%BD%E9%9C%8A/1761509597"
+    },
     "斎遊記-富士山編'26-(斎藤宏介 from UNISON SQUARE GARDEN/TenTwenty)": {
       "checked": "2026-08-27",
       "url": "",
       "why": "候補なし（Apple Music に登録が無い可能性）"
+    },
+    "新東京": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/%E6%96%B0%E6%9D%B1%E4%BA%AC/1581084620"
     },
     "日向坂46": {
       "checked": "2026-08-13",
@@ -2637,6 +2965,10 @@
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/%E6%9C%AD%E5%B9%8C%E6%9F%90%E6%89%80/1755544636"
     },
+    "村松拓": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/%E6%9D%91%E6%9D%BE%E6%8B%93/577720943"
+    },
     "来島エル": {
       "checked": "2026-08-27",
       "url": "https://music.apple.com/jp/artist/%E6%9D%A5%E5%B3%B6%E3%82%A8%E3%83%AB/1692292402"
@@ -2645,9 +2977,21 @@
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/%E6%9D%B1%E4%BA%AC%E3%82%B9%E3%82%AB%E3%83%91%E3%83%A9%E3%83%80%E3%82%A4%E3%82%B9%E3%82%AA%E3%83%BC%E3%82%B1%E3%82%B9%E3%83%88%E3%83%A9/73969372"
     },
+    "松澤在音": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/%E6%9D%BE%E6%BE%A4%E5%9C%A8%E9%9F%B3/1739727794"
+    },
     "板歯目": {
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/%E6%9D%BF%E6%AD%AF%E7%9B%AE/1599242718"
+    },
+    "梅井美咲": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/%E6%A2%85%E4%BA%95%E7%BE%8E%E5%92%B2/1543173658"
+    },
+    "森山直太朗": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/%E6%A3%AE%E5%B1%B1%E7%9B%B4%E5%A4%AA%E6%9C%97/73405968"
     },
     "樋口大喜": {
       "checked": "2026-08-27",
@@ -2658,9 +3002,18 @@
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/%E6%AB%BB%E5%9D%8246/1541126420"
     },
+    "死んだ僕の彼女": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/%E6%AD%BB%E3%82%93%E3%81%A0%E5%83%95%E3%81%AE%E5%BD%BC%E5%A5%B3/261650653"
+    },
     "氣志團": {
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/%E6%B0%A3%E5%BF%97%E5%9C%98/74577981"
+    },
+    "水中スピカ": {
+      "checked": "2026-12-25",
+      "url": "",
+      "why": "同名の候補が2件（別アーティストの可能性）"
     },
     "汐れいら": {
       "checked": "2026-10-30",
@@ -2670,6 +3023,11 @@
     "浜崎あゆみ": {
       "checked": "2026-08-27",
       "url": "https://music.apple.com/jp/artist/%E6%B5%9C%E5%B4%8E%E3%81%82%E3%82%86%E3%81%BF/73951471"
+    },
+    "浦上想起・バンド・ソサエティ": {
+      "checked": "2026-12-25",
+      "url": "",
+      "why": "候補なし（Apple Music に登録が無い可能性）"
     },
     "浪漫派マシュマロ": {
       "checked": "2026-10-30",
@@ -2688,6 +3046,10 @@
       "checked": "2026-08-13",
       "url": "",
       "why": "同名の候補が2件（別アーティストの可能性）"
+    },
+    "渋さ知らズオーケストラ": {
+      "checked": "2026-12-25",
+      "url": "https://music.apple.com/jp/artist/%E6%B8%8B%E3%81%95%E7%9F%A5%E3%82%89%E3%82%BA%E3%82%AA%E3%83%BC%E3%82%B1%E3%82%B9%E3%83%88%E3%83%A9/371973072"
     },
     "湘南乃風": {
       "checked": "2026-08-13",
@@ -2735,6 +3097,11 @@
     "礼賛": {
       "checked": "2026-08-13",
       "url": "https://music.apple.com/jp/artist/%E7%A4%BC%E8%B3%9B/1599018009"
+    },
+    "秀吉": {
+      "checked": "2026-12-25",
+      "url": "",
+      "why": "同名の候補が3件（別アーティストの可能性）"
     },
     "秋山竜次(ロバート)": {
       "checked": "2026-08-27",
@@ -2886,6 +3253,11 @@
     "限りなく白く": {
       "checked": "2026-11-06",
       "url": "https://music.apple.com/jp/artist/%E9%99%90%E3%82%8A%E3%81%AA%E3%81%8F%E7%99%BD%E3%81%8F/1740072397"
+    },
+    "雪国": {
+      "checked": "2026-12-25",
+      "url": "",
+      "why": "同名の候補が2件（別アーティストの可能性）"
     },
     "電気グルーヴ": {
       "checked": "2026-08-13",
