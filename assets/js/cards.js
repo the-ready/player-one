@@ -870,7 +870,7 @@ export function gcalUrl(it, override) {
 
 /* ---------- カード本体 ---------- */
 
-/* section: お気に入りの先頭セクションに出すカードの目印（"art"＝人・"spot"＝場所）。data-fav として
+/* section: お気に入りの先頭セクションに出すカードの目印（"want"＝♡・"art"＝人・"spot"＝場所）。data-fav として
    付けるだけで、見た目は変えない（render.js の artistSectionHtml）。 */
 export function cardHtml(tab, it, st, terms, members = [it], section = "") {
   const badge = statusMeta(tab.statusTable, it.status);
@@ -882,7 +882,9 @@ export function cardHtml(tab, it, st, terms, members = [it], section = "") {
   // セールなど、予約するものではないカテゴリは主ボタンの文言が違う（config.js の CAT_WORDING）
   const ctaDef = (catWording(it) || {}).cta || tab.cta;
   const cta = ctaLabel(it.source, ctaDef);
-  const fav = isFav(it);
+  // まとめたカードは、並び順やエリアの絞り込みで代表の行が入れ替わる。代表だけを見ると、♡を付けた
+  // はずのカードが未登録に見えるので、まとめた行のどれかに付いていれば登録済みとして描く
+  const fav = members.some(isFav);
   const officialLink = officialLinkHtml(it, tab.officialLabel);
 
   /* 左上のバッジは主カテゴリ（tab.cat が指す列の先頭）。同じ値を本文のピル一覧にも

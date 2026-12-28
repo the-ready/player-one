@@ -249,14 +249,45 @@ function saveFavorites() {
 export function isFav(item) {
   return favorites.has(item.uid);
 }
-export function toggleFav(item) {
-  if (favorites.has(item.uid)) favorites.delete(item.uid);
-  else favorites.add(item.uid);
+export function setFav(item, on) {
+  if (on) favorites.add(item.uid);
+  else favorites.delete(item.uid);
   saveFavorites();
-  return favorites.has(item.uid);
+}
+export function toggleFav(item) {
+  const next = !isFav(item);
+  setFav(item, next);
+  return next;
 }
 export function favCount() {
   return favorites.size;
+}
+
+/* 行きたい（♡）を先頭にまとめる設定。★・人とは別に持つ理由も、URL に載せない理由も
+   それらと同じ（下の PIN_KEY・ART_PIN_KEY の注釈）。 */
+const WANT_PIN_KEY = "eventboard.favwantpin.v1";
+let pinWant = true;
+let wantMoreOpen = {};
+
+export function loadWantView() {
+  try {
+    pinWant = localStorage.getItem(WANT_PIN_KEY) !== "0";
+  } catch {
+    pinWant = true;
+  }
+}
+export const pinWants = () => pinWant;
+export function setPinWants(on) {
+  pinWant = !!on;
+  try {
+    localStorage.setItem(WANT_PIN_KEY, pinWant ? "1" : "0");
+  } catch {
+    /* 保存できなくても動く */
+  }
+}
+export const isWantSecMoreOpen = (tabKey) => !!wantMoreOpen[tabKey];
+export function setWantSecMoreOpen(tabKey, on) {
+  wantMoreOpen[tabKey] = !!on;
 }
 
 /* ---------- お気に入りスポット ----------

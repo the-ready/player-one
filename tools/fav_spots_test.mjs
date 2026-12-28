@@ -441,6 +441,8 @@ ST.setActiveTabKey("event");
 const html = () => els.get("list")?.innerHTML || "";
 const keysIn = (h) =>
   [...h.matchAll(/<article class="card" data-key="([^"]+)"/g)].map((x) => x[1]);
+// 画面に出るカードの単位（同時開催のセールは、何行あっても1枚にまとまる）
+const entriesOf = (tabKey) => F.mergeSimultaneous(R.visibleItems(tabKey));
 const draw = (tabKey) => {
   ST.setActiveTabKey(tabKey);
   R.renderList();
@@ -487,7 +489,7 @@ reset();
   );
   check(
     "A. 全カードが出る（重複なし）",
-    keysIn(h).length === R.visibleItems("event").length &&
+    keysIn(h).length === entriesOf("event").length &&
       new Set(keysIn(h)).size === keysIn(h).length,
   );
   check(
@@ -503,7 +505,10 @@ reset();
   ST.setFavSpot(top, true);
   const h = draw("event");
   const vis = R.visibleItems("event");
-  const favItems = vis.filter((it) => S.isFavSpotItem(it));
+  const entries = entriesOf("event");
+  const favItems = entries
+    .filter((e) => e.members.some((it) => S.isFavSpotItem(it)))
+    .map((e) => e.rep);
   const ks = keysIn(h);
   check(
     'B. 先頭セクションが出る（先頭のカードに data-fav="spot"）。見出しは出さない',
@@ -522,8 +527,9 @@ reset();
   const hiddenByCap = Math.max(0, favItems.length - 6);
   check(
     "B. 全カードが1回ずつ出る（先頭セクションの分を「そのほか」に重ねない）",
-    ks.length === vis.length - hiddenByCap && new Set(ks).size === ks.length,
-    `${ks.length}/${vis.length}（上限で畳んだ${hiddenByCap}件）`,
+    ks.length === entries.length - hiddenByCap &&
+      new Set(ks).size === ks.length,
+    `${ks.length}/${entries.length}（上限で畳んだ${hiddenByCap}件）`,
   );
   const divAt = h.indexOf("list-divider");
   const before = keysIn(h.slice(0, divAt === -1 ? h.length : divAt));
@@ -564,7 +570,7 @@ reset();
     "C. 並びは通常（日付順）のまま",
     eq(
       keysIn(h),
-      R.visibleItems("event").map((it) => it.key),
+      entriesOf("event").map((e) => e.rep.key),
     ),
   );
   ST.setPinFavSpots(true);

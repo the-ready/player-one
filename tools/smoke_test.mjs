@@ -175,10 +175,10 @@ await page.waitForTimeout(300);
 // --- 絞り込みチップ
 await page.click("#catBtn");
 await page.waitForTimeout(300);
-// 「お気に入りスポット／アーティストを先頭にまとめる」は絞り込みではなく見え方の設定なので件数を持たない
+// 「行きたい／お気に入りスポット／アーティストを先頭にまとめる」は絞り込みではなく見え方の設定なので件数を持たない
 const chips = await page
   .locator(
-    '#catBody .chip:not([data-key="__pinFav"]):not([data-key="__pinArtist"])',
+    '#catBody .chip:not([data-key="__pinFav"]):not([data-key="__pinArtist"]):not([data-key="__pinWant"])',
   )
   .count();
 check("絞り込みチップが出る", chips > 0, `${chips}個`);
@@ -430,6 +430,58 @@ if (await calBtn.count()) {
   check(
     "日時シートが閉じる",
     (await calAddSheet.getAttribute("hidden")) !== null,
+  );
+}
+
+// --- 行きたい（♡）を一覧の先頭にまとめる（設計書 第5.18節）。映画は★で新作を先頭に出せないので、映画で見る
+await page.goto(BASE + "?tab=movie", { waitUntil: "networkidle" });
+await page.evaluate(() => localStorage.clear());
+await page.reload({ waitUntil: "networkidle" });
+await waitAllTabs(page);
+{
+  const list = page.locator("#movieList");
+  const target = list.locator(".card").nth(20);
+  const key = await target.getAttribute("data-key");
+  const heart = target.locator('.fav-btn[data-act="fav"]');
+  await heart.click();
+  await page.waitForTimeout(300);
+  check(
+    "映画の♡を押すと押した状態になり、トーストが出て、その場では並べ替えない",
+    (await heart.getAttribute("aria-pressed")) === "true" &&
+      (await page.locator("#favToast").isVisible()) &&
+      (await list.locator("[data-fav]").count()) === 0,
+  );
+  await page.locator("#favToast button.primary").click();
+  await page.waitForTimeout(800);
+  const first = list.locator(".card").first();
+  const pinned = async () =>
+    (await first.getAttribute("data-key")) === key &&
+    (await first.getAttribute("data-fav")) === "want" &&
+    (await list.locator(".list-divider").count()) === 1;
+  check("「先頭にまとめる」で♡の映画が一覧の先頭に出る", await pinned());
+  check(
+    "着いた先で、先頭の♡のカードが画面の中に見える",
+    await first.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return r.top >= 0 && r.top < window.innerHeight;
+    }),
+  );
+  await page.reload({ waitUntil: "networkidle" });
+  await waitAllTabs(page);
+  check("リロードしても♡の映画が先頭にある", await pinned());
+  await first.locator('.fav-btn[data-act="fav"]').click();
+  await page.locator("#favToast button", { hasText: "元に戻す" }).click();
+  check(
+    "♡を外して「元に戻す」と、♡が付いた状態へ戻る",
+    (await first.locator(".fav-btn").getAttribute("aria-pressed")) === "true",
+  );
+  await first.locator('.fav-btn[data-act="fav"]').click();
+  await page.locator("#favToast button.primary").click();
+  await page.waitForTimeout(500);
+  check(
+    "♡を外して「並べ直す」と、先頭のまとまりが無くなる",
+    (await list.locator("[data-fav]").count()) === 0 &&
+      (await list.locator(".list-divider").count()) === 0,
   );
 }
 

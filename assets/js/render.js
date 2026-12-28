@@ -29,7 +29,11 @@ import {
   activeTab,
   curTab,
   curState,
-  toggleFav,
+  isFav,
+  favCount,
+  pinWants,
+  isWantSecMoreOpen,
+  setWantSecMoreOpen,
   hasAnyFilter,
   hasSharedFilter,
   carryPlan,
@@ -105,6 +109,8 @@ export function renderList() {
   // お気に入りアーティストの先頭セクションも同じ考え方（スポットとは別の設定で出し分ける）
   const artBlocks =
     favArtistCount() > 0 && (pinFavArtists() || st.flags.favArtistOnly);
+  // 行きたい（♡）の先頭セクションも同じ考え方（設定は★・人とは別）
+  const wantBlocks = favCount() > 0 && (pinWants() || st.flags.favOnly);
   const chainRows = favBlocks ? chainRowsFor(tab, st) : [];
 
   const countEl = document.getElementById("resultCount");
@@ -158,10 +164,11 @@ export function renderList() {
   setListHtml(
     listEl,
     artHintHtml(entries) +
-      (favBlocks || artBlocks
+      (favBlocks || artBlocks || wantBlocks
         ? favListHtml(tab, st, entries, chainRows, card, {
             spot: favBlocks,
             artist: artBlocks,
+            want: wantBlocks,
             pinned,
           })
         : entries.map(card).join("")),
@@ -206,7 +213,7 @@ function setListHtml(listEl, html) {
 }
 
 /* ---------- お気に入りの先頭セクション ----------
-   お気に入りスポットの催し・お気に入りアーティストの公演を、一覧の先頭にまとめて、後ろに
+   行きたい（♡）の催し・お気に入りアーティストの公演・お気に入りスポットの催しを、一覧の先頭にまとめて、後ろに
    「そのほかの◯◯」の区切りを置く。並べ替えるだけにしない理由は、「なぜこの順なのか」が
    区切りで分かること（日付順のつもりで見た人が、遠い日付のカードが先頭にあって混乱しない）。
    セクションの見出しは持たない（下の artistSectionHtml）。絞り込みはセクションの内外どちらにも
@@ -247,10 +254,10 @@ function chainRowsFor(tab, st) {
   return rows;
 }
 
-/* 先頭セクションは、お気に入りアーティスト → お気に入りスポット → そのほか の順に並べる。
-   人のほうを上にするのは、「この人が出る」は「この場所である」より狭い条件で、探している
-   公演に当たる確率が高いため。同じカードを2回は出さず、両方に当たる公演は上（人）に1枚だけ
-   出す（その場所の★は、カードの会場名の★で見える）。
+/* 先頭セクションは、行きたい（♡） → お気に入りアーティスト → お気に入りスポット → そのほか の順に
+   並べる。狭い条件ほど上に置く：♡は催しそのものを選んだ印なので最も確かで、「この人が出る」は
+   「この場所である」より探している公演に当たる確率が高い。同じカードを2回は出さず、いくつかに
+   当たる公演はいちばん上のセクションに1枚だけ出す（人・場所の印は、カードの中で見える）。
 
    「◯◯だけ」で絞っているときは、絞り込みの結果そのものを区切りなしで並べる。区切ると、
    すでに全件が該当しているのに「そのほか」が残るように見えるため。
@@ -261,20 +268,22 @@ function favListHtml(
   entries,
   chainRows,
   card,
-  { spot, artist, pinned },
+  { spot, artist, want, pinned },
 ) {
   const chainHtml = chainRows
     .map((r) => chainRowHtml(r.group, r.count, r.now))
     .join("");
-  if (st.flags.favSpotOnly || st.flags.favArtistOnly)
+  if (st.flags.favSpotOnly || st.flags.favArtistOnly || st.flags.favOnly)
     return chainHtml + entries.map(card).join("");
 
   // まとめたカード（同時開催のセール）は、どれか1施設がお気に入りなら先頭側に出す
+  const wants = [];
   const art = [];
   const fav = [];
   const rest = [];
   entries.forEach((e) => {
-    if (artist && e.members.some(isFavArtistItem)) art.push(e);
+    if (want && e.members.some(isFav)) wants.push(e);
+    else if (artist && e.members.some(isFavArtistItem)) art.push(e);
     else if (spot && e.members.some(isFavSpotItem)) fav.push(e);
     else rest.push(e);
   });
@@ -282,27 +291,48 @@ function favListHtml(
   const shownKeys = new Set(
     entries.flatMap((e) => e.members.map((m) => m.key)),
   );
+  const wantHtml = want ? wantSectionHtml(tab, wants, pinned, shownKeys) : "";
   const artHtml = artist ? artistSectionHtml(tab, art, pinned, shownKeys) : "";
   const spotHtml = spot
     ? spotSectionHtml(tab, st, fav, chainRows, chainHtml, pinned, shownKeys)
     : "";
-  if (!artHtml && !spotHtml) return rest.map(card).join("");
+  if (!wantHtml && !artHtml && !spotHtml) return rest.map(card).join("");
   const divider = rest.length
     ? `<p class="list-divider"><span>そのほかの${esc(tab.noun)}</span><span class="n">${rest.length}件</span></p>`
     : "";
-  return artHtml + spotHtml + divider + rest.map(card).join("");
+  return wantHtml + artHtml + spotHtml + divider + rest.map(card).join("");
 }
 
 /* 先頭セクションの出し方。見出し（「お気に入りアーティスト 2組・5件」など）は出さない。
-   お気に入りの公演が先頭にまとまっていることは、カードの登録した人の帯・会場名の★と、
+   お気に入りの公演が先頭にまとまっていることは、カードの♡・登録した人の帯・会場名の★と、
    後ろの「そのほかの◯◯」の区切りで読める。見出しの「管理」は件数の行の「お気に入り管理」が、
    「たたむ」は「先頭にまとめる」の設定が受け持つので、見出しは持たない。
 
-   先頭のカードには data-fav を付ける（"art"＝人・"spot"＝場所）。見た目には何も足さず、
+   先頭のカードには data-fav を付ける（"want"＝♡・"art"＝人・"spot"＝場所）。見た目には何も足さず、
    「先頭にまとめる」のあとにそのカードへ移る（ui-favspot.js の revealFav）目印と、
    どのセクションに出たかの判定（tools/*_test.mjs）に使う。 */
-const moreBtn = (act, more, total) =>
-  `<div class="fav-more"><button type="button" class="mini-btn" data-${act}="more" aria-expanded="${more}">${more ? "お気に入りの表示をへらす" : `お気に入りのほか${total - FAV_CAP}件を表示`}</button></div>`;
+const moreBtn = (act, more, total, what = "お気に入り") =>
+  `<div class="fav-more"><button type="button" class="mini-btn" data-${act}="more" aria-expanded="${more}">${more ? `${what}の表示をへらす` : `${what}のほか${total - FAV_CAP}件を表示`}</button></div>`;
+
+function wantSectionHtml(tab, wants, pinned, shownKeys) {
+  // 先頭が空のときの一言は、人・スポットと同じ規則（下の artistSectionHtml）
+  let hidden = 0;
+  if (!wants.length && hasAnyFilter(tab.key))
+    hidden = ITEMS[tab.key].filter(
+      (it) => isFav(it) && !hasEnded(it) && !shownKeys.has(it.key),
+    ).length;
+  if (!wants.length && !hidden) return "";
+
+  const more = isWantSecMoreOpen(tab.key);
+  const shown = more ? wants : wants.slice(0, FAV_CAP);
+  let body = "";
+  if (hidden)
+    body = `<p class="fav-note">行きたいリストの${esc(tab.noun)}が${hidden}件ありますが、いまの絞り込みに合うものがありません。条件を外すと表示されます。</p>`;
+  body += shown.map((e) => pinned(e, "want")).join("");
+  if (wants.length > FAV_CAP)
+    body += moreBtn("want-act", more, wants.length, "行きたいリスト");
+  return body;
+}
 
 function artistSectionHtml(tab, art, pinned, shownKeys) {
   // お気に入りがあるのに先頭が空のとき、条件で隠れているのか、そもそも予定が無いのかを
@@ -386,6 +416,7 @@ export function bindList(
     onCalAdd,
     onReset,
     onResetShared,
+    onToggleWant,
     onToggleSpot,
     onToggleArtist,
     onOpenArtist,
@@ -452,6 +483,13 @@ export function bindList(
       onOpenArtist(personOpen.dataset.artistOpen);
       return;
     }
+    const wantAct = e.target.closest("button[data-want-act]");
+    if (wantAct) {
+      const key = activeTab;
+      setWantSecMoreOpen(key, !isWantSecMoreOpen(key));
+      refreshNow({ url: false });
+      return;
+    }
     const artAct = e.target.closest("button[data-art-act]");
     if (artAct) {
       const key = activeTab;
@@ -500,27 +538,24 @@ export function bindList(
     }
     const item = itemFromEl(act);
     if (!item) return;
-    if (kind === "fav") doFav(item, act);
+    // 保存と案内は ui-favspot.js が持つ（★・人と同じトーストを使うため）。まとめたカードは全行を渡す
+    if (kind === "fav") onToggleWant(lastMerged.get(item.key) || [item], act);
     else if (kind === "share") doShare(item);
     else if (kind === "cal") openCalMenu(act, item, onCalAdd);
   });
 }
 
-function doFav(item, btn) {
-  const now = toggleFav(item);
+/** ♡の見た目と読み上げの名前を、いまの状態にそろえる。 */
+export function paintWantBtn(btn, title, now) {
   btn.setAttribute("aria-pressed", String(now));
   btn.setAttribute(
     "aria-label",
-    `${item.title}を行きたいリストに${now ? "登録済み。外す" : "追加する"}`,
+    `${title}を行きたいリストに${now ? "登録済み。外す" : "追加する"}`,
   );
   btn.setAttribute(
     "title",
     now ? "行きたいリストから外す" : "行きたいリストに追加",
   );
-  toast(now ? "行きたいリストに追加しました" : "行きたいリストから外しました");
-  // 「お気に入りだけ」で絞っている最中に外したら、その場で消えるのが自然。
-  if (curState().flags.favOnly) refresh();
-  else syncFilterChips();
 }
 
 async function doShare(item) {
@@ -685,7 +720,7 @@ function chipButton({
 /* 先頭にまとめるかどうかは「絞り込み」ではなく見え方の設定なので、件数も URL も持たない
    （state.js の pinFav）。他の特別チップと同じ並びに置くのは、探す場所を1つにするため。 */
 function pinChipHtml() {
-  return `<button type="button" class="chip flag-chip favartist-chip" data-key="__pinArtist" aria-pressed="${pinFavArtists()}">お気に入りアーティストを先頭にまとめる</button><button type="button" class="chip flag-chip favspot-chip" data-key="__pinFav" aria-pressed="${pinFavSpots()}">お気に入りスポットを先頭にまとめる</button>`;
+  return `<button type="button" class="chip flag-chip fav-chip" data-key="__pinWant" aria-pressed="${pinWants()}">行きたいを先頭にまとめる</button><button type="button" class="chip flag-chip favartist-chip" data-key="__pinArtist" aria-pressed="${pinFavArtists()}">お気に入りアーティストを先頭にまとめる</button><button type="button" class="chip flag-chip favspot-chip" data-key="__pinFav" aria-pressed="${pinFavSpots()}">お気に入りスポットを先頭にまとめる</button>`;
 }
 /* 「保存」の絞り込み（行きたい・お気に入りスポット・お気に入りアーティスト）の並びにも、
    お気に入りの管理シートへの入口を置く。件数の行の「お気に入り管理」を知らない人も、

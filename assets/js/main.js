@@ -23,6 +23,10 @@ import {
   resetAllStates,
   hasAnyFilter,
   loadFavorites,
+  loadWantView,
+  pinWants,
+  setPinWants,
+  setWantSecMoreOpen,
   loadFavSpots,
   loadFavView,
   loadFavArtists,
@@ -88,6 +92,7 @@ import {
 import {
   initFavSpots,
   toggleSpot,
+  toggleWant,
   onFavReflow,
   showToast,
   hideToast,
@@ -216,6 +221,7 @@ function showCard(tabKey, key, again) {
   let card = cardIn(tabKey, key);
   if (!card && visibleItems(tabKey).some((it) => it.key === key)) {
     // 見たい公演が先頭セクションの「ほか◯件」の裏にあるので、そのタブのセクションを広げる
+    setWantSecMoreOpen(tabKey, true);
     setFavSecMoreOpen(tabKey, true);
     setArtSecMoreOpen(tabKey, true);
     refreshNow({ url: false });
@@ -309,6 +315,7 @@ async function loadTabOnce(tabKey) {
 
 async function boot() {
   loadFavorites();
+  loadWantView();
   loadFavSpots();
   loadFavView();
   loadFavArtists();
@@ -362,6 +369,7 @@ async function boot() {
         onCalAdd: openCalAddSheet,
         onReset: resetFilters,
         onResetShared: resetSharedFilters,
+        onToggleWant: toggleWant,
         onToggleSpot: (name) => toggleSpot(name),
         onToggleArtist: (name) => toggleArtist(name),
         onOpenArtist: openArtistSheet,
@@ -389,6 +397,11 @@ async function boot() {
       st = curState();
     const key = chip.dataset.key;
     // 先頭にまとめるかどうかは絞り込みではなく見え方の設定（state.js）。URLには載せない
+    if (key === "__pinWant") {
+      setPinWants(!pinWants());
+      refreshNow({ push: false, url: false });
+      return;
+    }
     if (key === "__pinFav") {
       setPinFavSpots(!pinFavSpots());
       refreshNow({ push: false, url: false });

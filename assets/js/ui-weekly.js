@@ -55,7 +55,8 @@ const DUR = { total: 7, fav: 9, weekend: 9, free: 8, movies: 8, last: 7 };
 
 const PAUSE_ICON = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" class="ico-pause"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" class="ico-play"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>`;
 
-/* 最後のページの絵。♡は「先頭にまとまる」ものではないので描かない（★と人のマークだけ）。
+/* 最後のページの絵。このボードが拾う「お気に入りの新着」は場所と人のもので、催し1件の印である♡には
+   新着が無いため、♡は描かない（★と人のマークだけ）。
    背景は昼夜で変わらない色つきの面なので、絵の色も昼夜の変数を使わず固定する */
 const LAST_ART = `<svg viewBox="0 0 170 80" width="170" height="80" role="presentation"><g transform="translate(46 40)"><circle r="32" fill="#fff" stroke="#33302b" stroke-width="3"/><path transform="scale(2.4)" d="M0-8.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L0 4.8-5.2 7.5l1-5.8-4.2-4.1 5.8-.8z" fill="#e8b93c" stroke="#33302b" stroke-width="1"/></g><g transform="translate(124 40)"><circle r="32" fill="#fff" stroke="#33302b" stroke-width="3"/><g transform="scale(2.4)"><circle cy="-3" r="3.6" fill="#527b86" stroke="#33302b" stroke-width="1"/><path d="M-7 8c0-4 3-6.5 7-6.5S7 4 7 8z" fill="#527b86" stroke="#33302b" stroke-width="1"/></g></g></svg>`;
 

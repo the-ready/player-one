@@ -1,16 +1,31 @@
-/* お気に入りスポット（★）の操作。星を押したときの反応・取り消し。登録の管理シートは、
+/* お気に入りスポット（★）と行きたい（♡）の操作。押したときの反応・取り消し。★の登録の管理シートは、
    アーティストと1枚にまとめて ui-favmanage.js が持つ。
 
-   ★を押した瞬間には一覧を並べ替えない。押した指の下でカードが動くと、続けて別の
+   ★・♡を押した瞬間には一覧を並べ替えない。押した指の下でカードが動くと、続けて別の
    ★を押そうとして押し間違える（会場名は小さなリンクの隣にあり、そもそも押しやすい
    場所ではない）。代わりにトーストで「何が起きたか」を知らせ、並べ直したいときだけ
    ボタンで反映させる。並びは次に絞り込みを変えたときにも自然に追いつく。 */
 
 import { esc } from "./util.js";
 import { TABS } from "./config.js";
-import { activeTab, toggleFavSpot, isFavSpot, pinFavSpots } from "./state.js";
+import {
+  activeTab,
+  curState,
+  toggleFavSpot,
+  isFavSpot,
+  pinFavSpots,
+  isFav,
+  setFav,
+  pinWants,
+} from "./state.js";
 import { spotByName, spotsOfItem } from "./spots.js";
-import { visibleItems, refreshNow, onRefresh } from "./render.js";
+import {
+  visibleItems,
+  refreshNow,
+  onRefresh,
+  paintWantBtn,
+  syncFilterChips,
+} from "./render.js";
 import { closePopover } from "./ui-popover.js";
 import { barExpandedHeight } from "./ui-controls.js";
 
@@ -68,7 +83,7 @@ export function showToast(text, actions) {
   armToast();
 }
 
-/** 先頭セクション（kind: "spot"＝場所・"art"＝人）の先頭のカードが見える位置へ。操作バー（sticky）の
+/** 先頭セクション（kind: "want"＝♡・"spot"＝場所・"art"＝人）の先頭のカードが見える位置へ。操作バー（sticky）の
     高さは画面幅と縮み具合で変わるので、固定の余白ではなく、伸びたときの操作バーの高さに合わせる。
     先頭セクションは一覧の最上部にあり、そこへ戻るのは上へのスクロールなので、着いたときのバーは
     伸びている（縮んだときの高さで合わせると、伸びたバーがカードを覆っていた）。
@@ -99,13 +114,13 @@ export function scrollToElement(target, gap = 12) {
   });
 }
 
-function applyReorder() {
+function applyReorder(kind) {
   pendingReorder = false;
   hideToast();
   // エリアの一覧から付けた場合、開いたままだと並び替わった結果が背面に隠れて見えない
   closePopover();
   refreshNow({ url: false });
-  revealFav("spot");
+  revealFav(kind);
 }
 
 /** このタブで、いまの絞り込みのもとに、その場所の催しが何件あるか。 */
@@ -137,7 +152,7 @@ export function toggleSpot(name, { silent = false } = {}) {
   const reorder = {
     label: on ? "先頭にまとめる" : "並べ直す",
     primary: true,
-    run: applyReorder,
+    run: () => applyReorder("spot"),
   };
   const canReorder = touches && pinFavSpots();
 
@@ -151,6 +166,42 @@ export function toggleSpot(name, { silent = false } = {}) {
   else msg = `「${name}」をお気に入りスポットから外しました。`;
   showToast(msg, canReorder ? [reorder, undo] : [undo]);
   return on;
+}
+
+/** 行きたい（♡）を付ける／外す。members はカードにまとまっている行（ふつうは1行。先頭が代表）。
+    付けるのは代表だけ、外すのは付いている行すべて（代表が入れ替わったカードでも、1度押せば外れる）。 */
+export function toggleWant(members, btn) {
+  const rep = members[0];
+  const had = members.filter(isFav);
+  const on = !had.length;
+  const changed = on ? [rep] : had;
+  const apply = (value) => {
+    changed.forEach((m) => setFav(m, value));
+    paintWantBtn(btn, rep.title, value);
+    // 「行きたいだけ」で絞っている最中は、外したらその場で消え、戻したら現れるのが自然。
+    // 描き直すとトーストは消えるので、案内は必ずこのあとに出す
+    if (curState().flags.favOnly) refreshNow({ url: false });
+    else syncFilterChips();
+  };
+  apply(on);
+
+  const undo = {
+    label: "元に戻す",
+    run: () => {
+      apply(!on);
+      hideToast();
+    },
+  };
+  const reorder = {
+    label: on ? "先頭にまとめる" : "並べ直す",
+    primary: true,
+    run: () => applyReorder("want"),
+  };
+  const canReorder = pinWants() && !curState().flags.favOnly;
+  showToast(
+    on ? "行きたいリストに追加しました。" : "行きたいリストから外しました。",
+    canReorder ? [reorder, undo] : [undo],
+  );
 }
 
 /** 閉じたときなど、保留していた並べ替えを反映する。 */

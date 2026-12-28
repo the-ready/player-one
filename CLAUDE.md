@@ -160,6 +160,7 @@ node tools/guest_filter_test.mjs            # 「出演あり」チップ：判�
 node tools/caladd_test.mjs                  # カレンダー追加の初期日付の分岐（DOM不要）
 node tools/fav_spots_test.mjs               # お気に入りスポット（★）の名寄せ・保存・先頭セクション・管理シートの名前入力（名簿からの候補とEnterの動き）（DOM不要）
 node tools/fav_artists_test.mjs             # お気に入りアーティスト（人のボタン）の照合・保存・先頭セクションの順序・出演行の登録した人のかたまり・「前回から追加」・手入力の候補とEnterの動き・使い方の案内（DOM不要）
+node tools/fav_wants_test.mjs               # 行きたい（♡）を3タブとも一覧の先頭にまとめる：順序（♡→人→場所）・上限・設定・まとめたカードの♡（DOM不要）
 node tools/parking_badge_test.mjs           # 駐車場（P）バッジの組み合わせ表と絞り込み（DOM不要）
 node tools/route_btn_test.mjs               # 道案内ボタン：行き先が1か所に決まるときだけ出る・URLが関東の座標のGoogleマップ経路（DOM不要）
 node tools/title_fav_test.mjs               # ♡はタイトルの行頭に1つ・Pは会場名の右（DOM不要）。折り返しの隙間はブラウザで320/375/430pxを見ること
