@@ -3146,6 +3146,8 @@ lives 収集は、フェスの行を8件書いた直後にアカウントの利�
 
 **塞ぎ方は、`workflow_run` という間接的な連鎖に頼らないことである。** `weekly-collect.yml`・`routine-repair.yml` はそれぞれ、自分のジョブが成功した直後に `pages.yml` を自分自身で `workflow_dispatch` する（`actions: write` 権限を追加）。この呼び出し自体も GITHUB_TOKEN で行うが、**呼び出す先が `workflow_dispatch` である限り、上の例外がそのまま働いて確実に新しい実行を作れる**。連鎖の発火に賭けるのではなく、成功したジョブ自身が次を明示的に起動する形にすることで、起動元が人であろうと `github-actions[bot]` であろうと同じように公開される。
 
+**公開の一時的な失敗は、同じ実行の中でやり直す。** 公開の失敗は次の公開まで古いデータが残ることになるため、`pages.yml` の `configure-pages` は2回、`deploy-pages` は3回（60秒後と180秒後）まで試し、ジョブの上限を40分としている。Pages の有効化（`enablement`）はワークフローから呼ばず、Settings で有効にしておく。毎回の有効化の呼び出しは、一時的なサーバーエラーを公開の失敗に変えるためである。
+
 #### 13.2.1 `workflow_run` では、起動元の `head_sha` を公開してはいけない
 
 `pages.yml` が `workflow_run` で起動されるとき、**起動元の実行の `head_sha` を checkout してはならない。**

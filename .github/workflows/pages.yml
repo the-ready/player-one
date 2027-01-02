@@ -32,9 +32,11 @@ jobs:
     # デプロイしても無意味なだけだが、明示的に弾いておく。
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
+    # 下の再試行をすべて使い切っても収まる長さ。応答の返らない回が枠を抱え続けないようにする。
+    timeout-minutes: 40
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deploy3.outputs.page_url || steps.deploy2.outputs.page_url || steps.deploy1.outputs.page_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -115,15 +117,42 @@ jobs:
       - name: この1週間の新着を書き出す
         run: python3 tools/added_rows.py
 
-      # enablement: true で、Settings を手で触らずに Pages を有効化する
-      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-        with:
-          enablement: true
+      # Pages はリポジトリの Settings で有効にしてある（ここから有効化は呼ばない。毎回の
+      # 有効化の呼び出しは、一時的なサーバーエラーを公開の失敗に変えるためである）。
+      # 一時的な失敗は、同じ実行の中でもう1回試す。
+      - id: cfg1
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+        continue-on-error: true
+
+      - if: steps.cfg1.outcome == 'failure'
+        run: sleep 30
+
+      - id: cfg2
+        if: steps.cfg1.outcome == 'failure'
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 
       # ビルドは不要。リポジトリのルートをそのまま配信する
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: .
 
-      - id: deployment
+      # 公開は3回まで。2回目は60秒後、3回目は180秒後に試す（upload はやり直さない）。
+      # 最後の回だけ continue-on-error を付けず、失敗をジョブの失敗にする。
+      - id: deploy1
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        continue-on-error: true
+
+      - if: steps.deploy1.outcome == 'failure'
+        run: sleep 60
+
+      - id: deploy2
+        if: steps.deploy1.outcome == 'failure'
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        continue-on-error: true
+
+      - if: steps.deploy2.outcome == 'failure'
+        run: sleep 180
+
+      - id: deploy3
+        if: steps.deploy2.outcome == 'failure'
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
