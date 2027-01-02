@@ -456,6 +456,50 @@ def _():
         return expect(repair("ok", "none"), test=True)
 
 
+@check("job-lost: steps が空か lost communication。skipped と、割り当て前の取り消しは数えない")
+def _():
+    def job(**kw):
+        base = {"id": 1, "conclusion": "failure", "runner_name": "pi", "steps": [{"name": "a"}]}
+        return base | kw
+
+    def none(_):
+        return []
+
+    def lost(_):
+        return [{"message": "The self-hosted runner lost communication with the server."}]
+
+    def broken(_):
+        raise OSError("読めない")
+
+    cases = [
+        ([job()], none, False),
+        ([job()], lost, True),
+        ([job(steps=[])], none, True),
+        ([job(steps=[], conclusion="cancelled", runner_name="")], none, False),
+        ([job(steps=[], conclusion="skipped")], none, False),
+        ([job()], broken, False),
+        ([job(steps=[])], broken, True),
+        ([], none, False),
+    ]
+    for i, (jobs, notes, want) in enumerate(cases):
+        with contextlib.redirect_stderr(io.StringIO()):
+            got = rr.jobs_lost(jobs, notes)
+        if got != want:
+            return f"{i}: {got}"
+    return True
+
+
+@check("payload: 1行の形でなければ作らない。GitHub 以外の URL は載せない")
+def _():
+    try:
+        rr.build_payload("ただの文章", "https://github.com/o/r")
+        return "作ってしまった"
+    except SystemExit:
+        pass
+    body = rr.build_payload(EXAMPLE, "https://evil.example/x")
+    return "evil" not in json.dumps(body) or "URL が載った"
+
+
 def main():
     fails = 0
     for name, fn in CHECKS:

@@ -9,6 +9,8 @@
     python3 tools/routine_result.py reason --reason R
     python3 tools/routine_result.py line   --workflow W --run-id ID --attempt N
             [--file PATH] [--slot D] [--job-lost]
+    python3 tools/routine_result.py job-lost --run-id ID --attempt N   # runner を失った回なら 0
+    python3 tools/routine_result.py payload --line L --url U           # 通知の本文（JSON）
 
 `line` は、結果を1行にして標準出力へ出す（実行の注記と通知に使う）。出さない回は何も出さない。
 
@@ -30,6 +32,7 @@ import json
 import os
 import re
 import sys
+import urllib.request
 from datetime import date, datetime, timedelta, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -511,6 +514,83 @@ def line(args):
     return 0
 
 
+# ---------------------------------------------------------------- job-lost
+
+def _github(path):
+    """GitHub の REST API を読む（gh の無い機械でも動くように urllib で呼ぶ）。"""
+    base = os.environ.get("GITHUB_API_URL") or "https://api.github.com"
+    headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28",
+               "User-Agent": "player-one-routine-result"}
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    url = f"{base}/repos/{os.environ['GITHUB_REPOSITORY']}/{path}"
+    with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=20) as res:
+        return json.load(res)
+
+
+def jobs_lost(jobs, annotations):
+    """runner を失って後始末ができなかったジョブがあれば True。
+
+    `annotations(job_id)` は注記の一覧を返す。読めないときは steps だけで決める。
+    """
+    for job in jobs:
+        if job.get("conclusion") == "skipped":
+            continue
+        # runner が割り当てられないまま取り消された回は、runner を失ったのではない
+        if not job.get("steps") and not (job.get("conclusion") == "cancelled"
+                                         and not job.get("runner_name")):
+            return True
+        try:
+            notes = annotations(job.get("id"))
+            if any("lost communication" in str(n.get("message", "")) for n in notes):
+                return True
+        except Exception as e:                               # noqa: BLE001
+            _warn("注記", e)
+    return False
+
+
+def job_lost(args):
+    """終了コード 0 は「runner を失った」。分からないときは 1。"""
+    try:
+        run = int(args.run_id)
+        jobs = _github(f"actions/runs/{run}/attempts/{args.attempt}/jobs?per_page=100")["jobs"]
+        lost = jobs_lost(jobs, lambda i: _github(f"check-runs/{int(i)}/annotations"))
+    except Exception as e:                                   # noqa: BLE001
+        _warn("ジョブの状態", e)
+        return 1
+    return 0 if lost else 1
+
+
+# ---------------------------------------------------------------- payload
+
+OUTCOME_WORDS = {"ok": "成功", "partial": "一部だけ", "skipped": "見送り", "failed": "失敗",
+                 "noop": "修復なし", "paused": "途中で停止・続きを自動で実行"}
+DATASET_WORDS = {"events": "イベント", "movies": "映画", "lives": "ライブ"}
+
+
+def build_payload(text, url):
+    """Slack の Incoming Webhook に送る本文。text は1行そのまま。"""
+    m = LINE_RE.fullmatch(text)
+    if not m:
+        raise SystemExit("ERROR: 1行の形が違うため、本文を作りません")
+    _, workflow, outcome, _, dataset, slot = m.groups()[:6]
+    title = "自動修復" if workflow == "routine-repair" else "週次収集"
+    words = (f"{title}の結果: {OUTCOME_WORDS.get(outcome, '不明')}\n"
+             f"データ: {DATASET_WORDS.get(dataset, '不明')}\n回の日付: {slot}\n")
+    elements = [{"type": "text", "text": words}]
+    if url.startswith("https://github.com/"):
+        elements.append({"type": "link", "url": url, "text": "実行を開く"})
+    return {"text": text, "blocks": [{"type": "rich_text", "elements": [
+        {"type": "rich_text_section", "elements": elements}]}]}
+
+
+def payload(args):
+    json.dump(build_payload(args.line, args.url), sys.stdout, ensure_ascii=False)
+    print()
+    return 0
+
+
 def replaced_reason(args):
     """session_error・no_research を、利用枠が原因と分かれば置き換えて出す。"""
     reason = args.reason
@@ -555,11 +635,18 @@ def main(argv=None):
     q.add_argument("--file", default="")
     q.add_argument("--slot", default="")
     q.add_argument("--job-lost", action="store_true")
+    q = sub.add_parser("job-lost")
+    q.add_argument("--run-id", required=True)
+    q.add_argument("--attempt", required=True, type=int)
+    q = sub.add_parser("payload")
+    q.add_argument("--line", required=True)
+    q.add_argument("--url", default="")
     q = sub.add_parser("reason")
     q.add_argument("--reason", required=True)
     args = p.parse_args(argv)
     return {"start": start, "finish": finish, "usage": usage,
-            "line": line, "reason": replaced_reason}[args.cmd](args)
+            "line": line, "job-lost": job_lost, "payload": payload,
+            "reason": replaced_reason}[args.cmd](args)
 
 
 if __name__ == "__main__":

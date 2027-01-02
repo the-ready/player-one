@@ -3134,6 +3134,7 @@ lives 収集は、フェスの行を8件書いた直後にアカウントの利�
 | 起動の決定権                   | Pi の crontab が直接 `claude-routine.sh` を呼ぶ | Pi の systemd タイマーが `weekly-collect.yml` を `workflow_dispatch` で起動し（第13.3節）、Pi は systemd 常駐の self-hosted runner としてジョブを受け取って実行する |
 | 失敗の後始末                   | 手つかず。次の実行まで気づかない                | `routine-repair.yml` が同じ Pi・同じ作業ツリー上で機械的な後始末だけをやり直す（第13.4節）                                                                          |
 | 「そもそも動いていない」の検知 | 手つかず                                        | `watchdog.yml` が hosted runner 上で独立に見張る（第13.5節）                                                                                                        |
+| 回の結果の通知                 | 手つかず                                        | `routine-notify.yml` が hosted runner 上で、回の結果の1行を Slack の専用チャンネルへ送る（第13.8.3節）                                                              |
 
 実行環境（Raspberry Pi 4、収集先サイトから見えるIP）は変えていない。ホスト型ランナーの共有IPは収集先サイトのbot対策に弾かれやすいという既知のリスクを避けるため、self-hosted runner として同じ回線・同じ機体を使い続ける判断にしている。
 
@@ -3310,6 +3311,8 @@ GitHub を立てて試すため、遮断するとこの2本が落ち、自動調
 | 収集が検証に落ちた・途中で止まった             | 12 `routine-repair.yml` → 13 `repair-routine.sh`           | 同じ Pi の作業ツリーのまま、機械的な後始末と検証だけをやり直す。通れば push して公開（11）、通らなければ退避して Issue（15）                                    |
 | 6日以上、成功した回が無い                      | 14 `watchdog.yml`（毎日 04:00 JST）                        | `routine-watchdog` の Issue（15）を立てる。成功が戻れば自動で close する                                                                                        |
 | 収集が失敗した・打ち切られた（原因を知りたい） | 16 `routine-investigate.yml` → 17 `investigate-routine.sh` | 同じ Pi で Claude を起動して原因を調べさせる。5つの関門を全部通った修正だけを main に push して公開（11）。通らなければ診断だけを Issue（15）に残す（第13.9節） |
+
+18 `routine-notify.yml`（hosted runner）は、失敗した回に限らず、収集と自動修復が終わるたびに結果の1行（下の段落）を Slack の専用チャンネルへ送る。Pi が止まって結果ファイルが残らなかった回も、GitHub のジョブの記録（steps が空、または注記の `lost communication`）から `runner_lost` として届く。通知先は secret `SLACK_CI_WEBHOOK_URL` で、未登録なら警告だけを出して何も送らない。送信に3回失敗したときだけ、このワークフローが失敗になる。収集・公開・修復の結果には影響しない。
 
 **人の手が要るものは、すべて Issue に集めている。** Pi の電源、トークンや認証の期限切れのように人にしか直せない原因は、ログを見に行かなければ気づけない形で残すと、次の枠まで放置されるためである。見張りは hosted runner で動くため、Pi が完全に止まっていても Issue は立つ（第13.5節）。なお**タイマーが起動しなかった枠そのものは Issue にならない**——運用者が GitHub の完了通知が来ないことで気づき、必要なら手動で起動して回収する（第13.3.1節）。
 
