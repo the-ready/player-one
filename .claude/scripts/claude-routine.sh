@@ -42,7 +42,7 @@
 # ============================================================
 # 環境変数（すべて任意）
 # ============================================================
-#   ROUTINE_TIMEOUT_SEC  Claude 実行の上限秒数（既定 21600 = 6時間）
+#   ROUTINE_TIMEOUT_SEC  Claude 実行の上限秒数（既定 10800 = 3時間）
 #   ROUTINE_GIT_RETRY    fetch / push の試行回数（既定 6）
 #   ROUTINE_GIT_RETRY_DELAY  再試行の前に待つ秒数の初期値（既定 10。1回ごとに倍にし、
 #                        既定では 10・20・40・80・160 秒、合計 310 秒まで通信の回復を待つ）
@@ -68,7 +68,7 @@ usage() {
   --help      このヘルプを表示する
 
 環境変数:
-  ROUTINE_TIMEOUT_SEC  Claude 実行の上限秒数（既定 21600）
+  ROUTINE_TIMEOUT_SEC  Claude 実行の上限秒数（既定 10800）
   ROUTINE_GIT_RETRY    fetch / push の試行回数（既定 6）
   ROUTINE_GIT_RETRY_DELAY  再試行の待ちの初期値（秒。既定 10。1回ごとに倍）
   ROUTINE_BRANCH       push 先ブランチ（既定は現在のブランチ）
@@ -79,7 +79,7 @@ usage() {
 USAGE
 }
 
-ROUTINE_TIMEOUT_SEC="${ROUTINE_TIMEOUT_SEC:-21600}"
+ROUTINE_TIMEOUT_SEC="${ROUTINE_TIMEOUT_SEC:-10800}"
 ROUTINE_GIT_RETRY="${ROUTINE_GIT_RETRY:-6}"
 ROUTINE_GIT_RETRY_DELAY="${ROUTINE_GIT_RETRY_DELAY:-10}"
 ROUTINE_BRANCH="${ROUTINE_BRANCH:-}"
@@ -130,7 +130,7 @@ CLAUDE_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 # 「このファイルを読んで従え」と言っていた。**規則が会話の履歴に乗る形だった**、
 # というのがこの分け方の理由である。Claude Code は文脈が埋まると会話を要約するので、
 # 冒頭で1度読んだだけの指示は終盤まで残る保証が無い（公式ドキュメント How Claude Code
-# works「instructions from early in the conversation can get lost」）。6時間・文脈再送
+# works「instructions from early in the conversation can get lost」）。数時間・文脈再送
 # 45M〜60M を前提にした運用で、規則がいつ消えたか分からないのは割に合わない。
 #
 #   invariants.md  → --append-system-prompt-file で渡す。システムプロンプトは会話履歴では
@@ -403,7 +403,7 @@ log "CLAUDE_BIN = $CLAUDE_BIN（$ver）"
 [ -f "$ROUTINE_SKILL_FILE" ] || die "手順スキルが見つかりません: $ROUTINE_SKILL_FILE"
 log "手順スキルを確認しました: $ROUTINE_SKILL_FILE"
 # 不変規則が読めない回は起動しない。あれはシステムプロンプトに載る唯一の経路で、
-# 無いまま起動すると「規則が届いていないこと」に誰も気づけないまま6時間走る。
+# 無いまま起動すると「規則が届いていないこと」に誰も気づけないまま何時間も走る。
 [ -f "$INVARIANTS_FILE" ] || die "不変規則が見つかりません: $INVARIANTS_FILE"
 log "不変規則を確認しました: $INVARIANTS_FILE"
 
@@ -671,7 +671,7 @@ export CLAUDE_ROUTINE=1
 
 # 実行の上限を tools/budget.py に伝える。あちらは「残り何分か」を報告に載せる。
 #
-# **6時間の枠があることが、これまでスキル側に一度も伝わっていなかった。**
+# **時間の枠があることが、これまでスキル側に一度も伝わっていなかった。**
 # モデルに届いていたのは「予算が尽きたら打ち切ってよい」「コンテキストが逼迫
 # したら撤退」だけで、まだ余っていることを知る手段が無い。実際 2026-08-14 の回は
 # 18分で終わっている。残りを知らせずに撤退を促せば、早く撤退する。

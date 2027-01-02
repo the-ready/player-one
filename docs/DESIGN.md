@@ -1515,7 +1515,7 @@ WCAG準拠のため、カテゴリ色の一部を暗く／明るく調整した�
 
 Claude Code は文脈が埋まると会話を要約する。公式ドキュメント（How Claude Code works）は
 「instructions from early in the conversation can get lost / Put persistent rules in CLAUDE.md rather than
-relying on conversation history」と明言している。週次ルーチンは6時間・文脈再送45M〜60Mを前提にした実行で、
+relying on conversation history」と明言している。週次ルーチンは数時間・文脈再送45M〜60Mを前提にした実行で、
 **冒頭で1度読ませただけの指示は、終盤まで残る保証が無い**。しかも消えたことは誰にも見えない。
 
 そこで置き場所を3つに分けるものとしている。
@@ -1623,7 +1623,7 @@ git の pull / commit / push は `claude-routine.sh` の責任で、「検証を
 
 | 落ちるもの           | 理由                                                                                                                                                                     |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 実行前の fail fast   | `SessionStart` は exit 2 でブロックできない。pull や push 権限の事前確認が失敗しても、警告が出るだけで6時間の収集がそのまま走る                                          |
+| 実行前の fail fast   | `SessionStart` は exit 2 でブロックできない。pull や push 権限の事前確認が失敗しても、警告が出るだけで数時間の収集がそのまま走る                                          |
 | 完走したかの判定     | push のゲートは `RUN_OK`（stream-json の `result` の `subtype`）と `VERIFY_OK` の両方で決まる。`SessionEnd` が受け取る `reason` では、完走とターン上限切れを区別できない |
 | 打ち切り時の巻き戻し | `timeout -k 60` は最後に SIGKILL を送る。フックは動かないので、切り詰められたCSVを戻す処理が**最も必要な失敗ケースでだけ実行されない**                                   |
 
@@ -1790,12 +1790,12 @@ git の pull / commit / push は `claude-routine.sh` の責任で、「検証を
 | 追記した行数                 | `tools/append_rows.py`       | 収穫の進み具合。`[進捗]` 行の材料でもある                                                                                                |
 | トークン                     | セッションの記録（`usage`）  | **実際に実行を止めている唯一の資源**。フックで数えられるのは回数だけで、1回がいくらだったかは応答にしか書かれていない                    |
 
-**残り時間も同じ器で出すものとしている。** 1回の実行の上限（`ROUTINE_TIMEOUT_SEC`＝6時間）が
+**残り時間も同じ器で出すものとしている。** 1回の実行の上限（`ROUTINE_TIMEOUT_SEC`＝3時間）が
 スキル側に伝わっていないと、モデルに届くのは「予算が尽きたら打ち切ってよい」という
 撤退の条件だけになる。**残りを知らせずに撤退を促せば、早く撤退する。**
 `claude-routine.sh` がこの値を export し、`budget.py --report` が経過と残りを返す。
 
-**ただし、時間は「まだ続けてよいか」の判断材料にならない。** 6時間の枠が実行を
+**ただし、時間は「まだ続けてよいか」の判断材料にならない。** 時間の枠が実行を
 止めたことは一度も無く、止めているのはアカウントの利用上限（トークン）である。
 実行を殺された回は、その9分前に「経過39分/360分・検索14/170」——**9割残っていると
 読める表示**——を出していた。**律速している資源が計器に載っていなければ、
@@ -3265,7 +3265,7 @@ GitHub を立てて試すため、遮断するとこの2本が落ち、自動調
 | 1    | Pi               | `player-one-dispatch.timer`    | 水木金 02:30:00 JST に発火する（時刻帯は `Asia/Tokyo` と明示）                                                                                                                                                        |
 | 2    | Pi               | `dispatch-routine.sh`          | `weekly-collect.yml` の起動を API で依頼する。一時的な失敗だけを再試行し、再送の前に「実は届いていたか」を確かめる（第13.3節）                                                                                        |
 | 3    | GitHub           | `weekly-collect.yml`           | 実行を受け付け、`concurrency: weekly-routine` で `routine-repair.yml` と直列にしたうえで、ジョブを Pi に割り当てる                                                                                                    |
-| 5    | Pi               | actions-runner（systemd 常駐） | ジョブを受け取り、`clean: false` で checkout してから `claude-routine.sh` を起動する（上限5時間）                                                                                                                     |
+| 5    | Pi               | actions-runner（systemd 常駐） | ジョブを受け取り、`clean: false` で checkout してから `claude-routine.sh` を起動する（上限3時間）                                                                                                                     |
 | 6    | Pi               | `claude-routine.sh`（前処理）  | ロック・`git fetch` と fast-forward・push 権限の事前確認・認証期限の確認を済ませ（fetch と push は、一時的な通信断で回を落とさないために 10・20・40・80・160 秒の間隔で6回まで試し、それでも失敗すれば収集を始めずに失敗にする）、`weekly-routine` の `schedule` ブロックから曜日に応じたスキル・モデル・同時実行数を決める。親向けの抜粋を作り、予算の計測を数え直す |
 | 7・8 | Pi               | 親・子の Claude エージェント   | 収集する（下の第13.8.2節）                                                                                                                                                                                            |
 | 9    | Pi               | `claude-routine.sh`（検証）    | Claude が終了したあと、`carry-rest --apply`・`purge_ended`・`run_gate`・`validate_data`・`diff_data` を回す。すべて通った回だけ commit して push する                                                                 |
