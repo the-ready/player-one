@@ -7,6 +7,10 @@
     python3 tools/routine_result.py usage  --run-id ID --attempt N --skill S
             --budget FILE [--cost USD] [--turns N]
     python3 tools/routine_result.py reason --reason R
+    python3 tools/routine_result.py line   --workflow W --run-id ID --attempt N
+            [--file PATH] [--slot D] [--job-lost]
+
+`line` は、結果を1行にして標準出力へ出す（実行の注記と通知に使う）。出さない回は何も出さない。
 
 置き場所は `.claude/logs/result/<run_id>-<attempt>.json`（git には入れない）。
 `start` は収集を始める前に state=started で書き、`finish` はどの終わり方でも
@@ -49,6 +53,16 @@ REASONS = ("none", "quota_5h", "quota_7d", "auth", "git_unreachable", "env", "lo
            "interrupted", "runner_lost", "resume_exhausted", "unknown")
 
 PARTIAL_RATIO_DEFAULT = 0.50
+
+WORKFLOWS = ("weekly-collect", "routine-repair")
+
+# 結果の1行の式。受け取る側の式のうち、リポジトリ名をこのリポジトリに絞ったもの。
+# 項目の形を変えるときは、受け取る側も直す。
+LINE_RE = re.compile(
+    r"\[(player-one)\] v=1 workflow=([a-z0-9-]{1,32}) outcome=([a-z_]{1,16}) "
+    r"reason=([a-z0-9_]{1,24}) dataset=([a-z0-9-]{1,16}|-) slot=(\d{4}-\d{2}-\d{2}) "
+    r"missed=(\d{1,6}/\d{1,6}|-) carried=(\d{1,6}/\d{1,6}|-) run=(\d{1,20}) "
+    r"attempt=(\d{1,4})", re.ASCII)
 
 
 def _warn(what, e):
@@ -334,7 +348,39 @@ def _count(res, committed):
         res["missed"] = len(carried & set(planned.get("uids") or []))
 
 
+def finish_repair(args):
+    """修復の回。start が無いので、この1回で新しいファイルを書く。
+
+    データの種類・回の日付・test は、直した対象の収集の結果ファイルから写す。
+    """
+    res = _blank(args.run_id, args.attempt, "routine-repair")
+    outcome = args.outcome if args.outcome in OUTCOMES else "failed"
+    reason = args.reason if args.reason in REASONS else "unknown"
+    src = None
+    source = args.from_run if args.from_run.isdigit() else ""
+    attempt = _number(args.from_attempt, int) or 1
+    if source:
+        src = read_json(result_path(source, attempt))
+    if src:
+        res["test"] = src.get("test") is True
+        if outcome != "noop":
+            if src.get("dataset") in DATASETS.values():
+                res["dataset"] = src["dataset"]
+            res["slot"] = _date(src.get("slot")) or res["slot"]
+    if source and outcome != "noop":
+        res["from_run"], res["from_attempt"] = source, attempt
+    if args.test:
+        res["test"] = True
+    res.update(state="finished", outcome=outcome, reason=reason,
+               finished_at=_now().isoformat(timespec="seconds"))
+    write_json(result_path(args.run_id, args.attempt), res)
+    print(f"run={res['run_id']} attempt={res['attempt']} outcome={outcome} reason={reason}")
+    return 0
+
+
 def finish(args):
+    if args.workflow == "routine-repair":
+        return finish_repair(args)
     path = result_path(args.run_id, args.attempt)
     res = read_json(path)
     fresh_file = res is None
@@ -415,6 +461,56 @@ def finish(args):
     return 0
 
 
+# ---------------------------------------------------------------- line
+
+def _date(v):
+    if isinstance(v, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", v, re.ASCII):
+        with contextlib.suppress(ValueError):
+            date.fromisoformat(v)
+            return v
+    return None
+
+
+def _fraction(n, m):
+    if all(type(x) is int and 0 <= x <= 999999 for x in (n, m)):
+        return f"{n}/{m}"
+    return "-"
+
+
+def build_line(res, workflow, run_id, attempt, slot=None, job_lost=False):
+    """結果の1行。出さない回（動作確認・Actions の外で動かした回）は空文字列。"""
+    res = res if isinstance(res, dict) else None
+    if res and res.get("test") is True:
+        return ""
+    state = res.get("state") if res else None
+    day = _date(res.get("slot") if res else None) or _date(slot) or _now().date().isoformat()
+    missed = carried = "-"
+    if state == "finished":
+        outcome = res.get("outcome") if res.get("outcome") in OUTCOMES else "unknown"
+        reason = res.get("reason") if res.get("reason") in REASONS else "unknown"
+        dataset = res.get("dataset") if res.get("dataset") in DATASETS.values() else "-"
+        missed = _fraction(res.get("missed"), res.get("planned"))
+        carried = _fraction(res.get("carried"), res.get("rows"))
+    else:
+        # 後始末が間に合わなかった回と、結果ファイルの無い回
+        outcome = "unknown"
+        reason = "runner_lost" if job_lost else \
+            "interrupted" if state == "started" else "unknown"
+        dataset = schedule_dataset(date.fromisoformat(day).isoweekday()) or "-"
+    text = (f"[{REPO}] v=1 workflow={workflow} outcome={outcome} reason={reason} "
+            f"dataset={dataset} slot={day} missed={missed} carried={carried} "
+            f"run={run_id} attempt={attempt}")
+    return text if LINE_RE.fullmatch(text) else ""
+
+
+def line(args):
+    res = read_json(args.file or result_path(args.run_id, args.attempt))
+    text = build_line(res, args.workflow, args.run_id, args.attempt, args.slot, args.job_lost)
+    if text:
+        print(text)
+    return 0
+
+
 def replaced_reason(args):
     """session_error・no_research を、利用枠が原因と分かれば置き換えて出す。"""
     reason = args.reason
@@ -447,14 +543,23 @@ def main(argv=None):
             q.add_argument("--model", default="")
             q.add_argument("--subagent-model", default="")
             q.add_argument("--effort", default="")
+            q.add_argument("--from-run", default="", help="修復の対象の収集の run_id")
+            q.add_argument("--from-attempt", default="")
             q.add_argument("--committed", type=int, choices=(0, 1), default=0)
             q.add_argument("--reason", default="")
             q.add_argument("--outcome", default="")
+    q = sub.add_parser("line")
+    q.add_argument("--workflow", required=True, choices=WORKFLOWS)
+    q.add_argument("--run-id", required=True)
+    q.add_argument("--attempt", required=True, type=int)
+    q.add_argument("--file", default="")
+    q.add_argument("--slot", default="")
+    q.add_argument("--job-lost", action="store_true")
     q = sub.add_parser("reason")
     q.add_argument("--reason", required=True)
     args = p.parse_args(argv)
     return {"start": start, "finish": finish, "usage": usage,
-            "reason": replaced_reason}[args.cmd](args)
+            "line": line, "reason": replaced_reason}[args.cmd](args)
 
 
 if __name__ == "__main__":

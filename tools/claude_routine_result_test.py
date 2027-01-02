@@ -12,6 +12,7 @@
 
 import json
 import os
+import subprocess
 import sys
 
 from claude_routine_test import Sandbox, _exe, _git
@@ -288,6 +289,31 @@ def _():
         log = _git(sb.origin, "log", "--oneline", "-1", "main").stdout
         return (rc == 0 and "週次データ更新" in log and not _results(sb)) \
             or f"rc={rc} log={log}\n{sb.log()[-2500:]}"
+    finally:
+        sb.close()
+
+
+def _repair(sb, **extra):
+    env = dict(sb.env(), **extra)
+    return subprocess.run(["bash", os.path.join(sb.repo, ".claude", "scripts", "repair-routine.sh")],
+                          cwd=sb.repo, env=env, capture_output=True, text=True, timeout=120)
+
+
+@check("修復: 直すものが無い回は noop、検証を通らない回は failed・verify_failed")
+def _():
+    sb = Sandbox()
+    try:
+        rc = _repair(sb, GITHUB_RUN_ID="70").returncode
+        got = _one(sb, workflow="routine-repair", outcome="noop", reason="none", dataset=None)
+        if rc != 0 or got is not True:
+            return f"rc={rc} {got}"
+        with open(os.path.join(sb.repo, "data", "events.csv"), "a", encoding="utf-8") as f:
+            f.write("壊れた行\n")
+        rc = _repair(sb, GITHUB_RUN_ID="71").returncode
+        res = [r for r in _results(sb) if r["run_id"] == "71"]
+        if rc != 1 or not res:
+            return f"rc={rc} {res}"
+        return (res[0]["outcome"], res[0]["reason"]) == ("failed", "verify_failed") or f"{res[0]}"
     finally:
         sb.close()
 

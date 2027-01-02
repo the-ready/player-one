@@ -49,6 +49,35 @@ log_output() {
   printf '%s\n' "$text" >>"$LOG_FILE"
 }
 
+# 回の結果（tools/routine_result.py）。**道具が無い・失敗する場合も、修復は今までどおり進む。**
+# どこで終わっても書けるように、終了の直前に outcome と reason を決めて trap で書く。
+RESULT_TOOL="$CLAUDE_DIR/../tools/routine_result.py"
+RESULT_OUTCOME="failed"
+RESULT_REASON="unknown"
+
+finish_result() {
+  local out rc line
+  local -a limit=()
+  [ -f "$RESULT_TOOL" ] || return 0
+  command -v timeout >/dev/null 2>&1 && limit=(timeout -k 10 60)
+  out="$(${limit[@]+"${limit[@]}"} python3 "$RESULT_TOOL" finish --workflow routine-repair \
+    --run-id "${GITHUB_RUN_ID:-local-$(date +%s)}" --attempt "${GITHUB_RUN_ATTEMPT:-1}" \
+    --outcome "$RESULT_OUTCOME" --reason "$RESULT_REASON" \
+    --from-run "${FAILED_RUN_ID:-}" --from-attempt "${FAILED_RUN_ATTEMPT:-}" 2>&1)"
+  rc=$?
+  if [ "$rc" -ne 0 ]; then
+    log "WARNING: 結果ファイルを書けませんでした（exit=$rc。修復には影響しません）"
+    log_output "$(printf '%s\n' "$out" | tail -n 20)"
+    return 0
+  fi
+  while IFS= read -r line; do
+    case "$line" in run=*) log "[RUN] $line" ;; esac
+  done <<<"$out"
+  return 0
+}
+trap finish_result EXIT
+trap 'log "WARNING: シグナルを受け取ったため中断します"; RESULT_OUTCOME=failed; RESULT_REASON=interrupted; exit 130' INT TERM
+
 log "===== 修復スクリプト開始 ====="
 log "対象の失敗実行: ${FAILED_RUN_NAME:-不明}（${FAILED_RUN_CONCLUSION:-不明}） ${FAILED_RUN_URL:-}"
 
@@ -56,6 +85,7 @@ CHANGED_BEFORE="$(git status --porcelain -- data docs)"
 if [ -z "$CHANGED_BEFORE" ]; then
   log "data/ docs/ に未コミットの変更がありません。機械的に直すものが無いため終了します"
   log "===== 修復スクリプト終了（対象なし） ====="
+  RESULT_OUTCOME=noop; RESULT_REASON=none
   exit 0
 fi
 log "未コミットの変更を検出しました:"
@@ -160,6 +190,7 @@ if [ "$VERIFY_OK" -eq 1 ]; then
   if [ -z "$staged" ]; then
     log "WARNING: コミットする変更がありませんでした（後始末だけで実質的な差分が消えた可能性があります）"
     log "===== 修復スクリプト終了（変更なし） ====="
+    RESULT_OUTCOME=noop; RESULT_REASON=none
     exit 0
   fi
   log "コミット対象:"
@@ -180,6 +211,7 @@ if [ "$VERIFY_OK" -eq 1 ]; then
   log_output "$out"
   if [ "$rc" -ne 0 ]; then
     log "ERROR: コミットに失敗しました (exit=$rc)"
+    RESULT_REASON=push_failed
     exit 1
   fi
   log "コミットしました: $msg"
@@ -202,6 +234,7 @@ if [ "$VERIFY_OK" -eq 1 ]; then
     fi
     if [ "$attempt" -ge "$retry" ]; then
       log "ERROR: push に失敗しました（${attempt}回試行）。コミットはローカルに残っています"
+      RESULT_REASON=push_failed
       exit 1
     fi
     log "WARNING: push に失敗しました。${delay}秒後に再試行します（${attempt}/${retry}）"
@@ -211,8 +244,11 @@ if [ "$VERIFY_OK" -eq 1 ]; then
   done
 
   log "===== 修復スクリプト終了（修復・push 完了） ====="
+  RESULT_OUTCOME=ok; RESULT_REASON=none
   exit 0
 fi
+
+RESULT_REASON=verify_failed
 
 # ============================================================
 # 直せなかった: 生成物を退避して HEAD に戻し、Issue を起票する
