@@ -63,7 +63,7 @@ def _results(sb):
     d = os.path.join(sb.repo, ".claude", "logs", "result")
     out = []
     for name in sorted(os.listdir(d) if os.path.isdir(d) else []):
-        if name.endswith(".json"):
+        if name.endswith(".json") and not name.endswith(".usage.json"):
             with open(os.path.join(d, name), encoding="utf-8") as f:
                 out.append(json.load(f))
     return out
@@ -114,6 +114,42 @@ def _():
             return "by_pref の合計が rows と違う"
         log = _git(sb.origin, "log", "--oneline", "-1", "main").stdout
         return "週次データ更新" in log or f"push されていない: {log}"
+    finally:
+        sb.close()
+
+
+@check("費用・ターン数・親子の内訳が .usage.json と detail に入る")
+def _():
+    sb = Sandbox()
+    try:
+        home = os.path.join(sb.fake, "config")
+        proj = os.path.join(home, "projects", "p")
+        os.makedirs(os.path.join(proj, "sess-1", "subagents"))
+        rec = ('{"type":"assistant","message":{"id":"%s","usage":'
+               '{"cache_read_input_tokens":100,"output_tokens":7}}}\n')
+        for path, mid in ((os.path.join(proj, "sess-1.jsonl"), "a"),
+                          (os.path.join(proj, "sess-1", "subagents", "agent-1.jsonl"), "b")):
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(rec % mid)
+        init = '{"type":"system","subtype":"init","session_id":"sess-1"}'
+        done = ('{"type":"result","subtype":"success","is_error":false,"result":"done",'
+                '"total_cost_usd":12.5,"num_turns":33}')
+        _body(sb, f"printf '%s\\n' '{init}'\n" + SUCCESS + f"printf '%s\\n' '{done}'\n")
+        rc = sb.run(GITHUB_RUN_ID="55", CLAUDE_CONFIG_DIR=home)
+        got = _one(sb, outcome="ok", cost_usd=12.5, turns=33)
+        if rc != 0 or got is not True:
+            return f"rc={rc} {got}"
+        detail = _results(sb)[0]["detail"]
+        if set(detail) != {"model", "subagent_model", "effort"} or detail["effort"] != "unknown":
+            return f"detail: {detail}"
+        use = os.path.join(sb.repo, ".claude", "logs", "result", "55-1.usage.json")
+        with open(use, encoding="utf-8") as f:
+            u = json.load(f)
+        want = (u["cost_usd"], u["turns"], u["search"], u["sub_turns"],
+                (u["tokens"] or {}).get("count"))
+        if want != (12.5, 33, 1, 1, 1):
+            return f"usage: {u}"
+        return "[RUN] run=55 attempt=1 outcome=ok reason=none" in sb.log() or sb.log()[-2000:]
     finally:
         sb.close()
 

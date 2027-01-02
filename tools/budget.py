@@ -99,6 +99,7 @@ import argparse
 import contextlib
 import fcntl
 import glob
+import hashlib
 import json
 import os
 import sys
@@ -237,6 +238,38 @@ def reset():
         os.remove(TOKEN_SAMPLE)       # 前回の実行の標本で速度を出さない
     except OSError:
         pass
+    try:
+        os.remove(fetch_urls_path())  # 取得の重複はこの回の中だけで数える
+    except OSError:
+        pass
+
+
+def fetch_urls_path():
+    return os.path.join(STATE_DIR, "fetch-urls.log")
+
+
+def note_fetch(url):
+    """取得したURLの目印（SHA-1 の先頭12桁）を足す。同じページを何度取ったかを数える。
+
+    URL そのものは残さない。`bump()` と同じく、**何があっても例外を投げない。**
+    """
+    try:
+        mark = hashlib.sha1(url.encode("utf-8", "replace")).hexdigest()[:12]
+        os.makedirs(STATE_DIR, exist_ok=True)
+        with open(fetch_urls_path(), "a", encoding="ascii") as f:
+            f.write(mark + "\n")         # 1行の追記は並行に走っても混ざらない
+    except Exception:                                    # noqa: BLE001
+        pass
+
+
+def fetch_dup():
+    """2回目以降の取得の数。記録が無ければ 0。"""
+    try:
+        with open(fetch_urls_path(), encoding="ascii") as f:
+            marks = [x for x in f.read().split() if x]
+    except OSError:
+        return 0
+    return len(marks) - len(set(marks))
 
 
 def bump(kind, n=1, waited=0.0):
@@ -435,8 +468,11 @@ def token_usage():
         parent = _tally(parent_path)
         subs = dict(empty)
         worst = {"turns": 0, "cache_read": 0}
+        capped = sub_turns = 0
         for sp in sub_paths:
             one, t = _scan(sp)
+            sub_turns += t
+            capped += t >= SUBAGENT_TURN_WARN
             for k in ("cache_read", "cache_write", "output"):
                 subs[k] += one[k]
             subs["context"] = max(subs["context"], one["context"])
@@ -446,6 +482,7 @@ def token_usage():
         total["context"] = parent["context"]
         return {"parent": parent, "subagents": subs, "total": total,
                 "worst_subagent": worst, "count": len(sub_paths),
+                "capped": capped, "sub_turns": sub_turns,
                 "files": 1 + len(sub_paths)}
     except Exception:                                    # noqa: BLE001
         return None

@@ -172,6 +172,7 @@ def fetch(url):
         )
 
     budget.bump("fetch", waited=d.get("waited", 0.0))
+    budget.note_fetch(url)
 
     req = urllib.request.Request(url, headers={
         "User-Agent": UA,
