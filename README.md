@@ -62,6 +62,7 @@ tools/                        収集タスク用のスクリプト
   routine_result_test.py      その決め方の検証（ネットワーク不要）
   claude_routine_test.py      claude-routine.sh の通し検証（git の再試行。偽の git・claude を使う）
   claude_routine_result_test.py  終わり方ごとに結果ファイルが残ることの通し検証
+  routine_notify_test.py      通知ワークフローの検証（ネットワーク不要）
   skill_brief.py              SKILL.md から読み手（子／親）に要る部分だけを抜く（第11.7.1・11.8節）
   skill_brief_test.py         抜粋が規則を落としていないかの検証（ネットワーク不要）
   fetch_page_test.py          その抽出規則の検証（ネットワーク不要）
@@ -106,6 +107,7 @@ docs/
   routine-repair.yml            収集失敗時、同じrunner上で機械的な後始末だけを行う
   routine-investigate.yml       後始末のあと、同じrunner上でClaudeに原因を調べさせる
   watchdog.yml                  hosted runner上で毎日、直近の成功実行の有無を見張る
+  routine-notify.yml            収集と自動修復が終わるたびに、hosted runner上で結果の1行を Slack へ送る
 ```
 
 `index.html` をルートに置いているのは、Pages がリポジトリのルートをそのまま配信する設定（`upload-pages-artifact` の `path: .`）のため。**ビルド工程・パッケージ依存はない**（`<script type="module">` で読むだけ）。

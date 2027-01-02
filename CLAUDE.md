@@ -59,6 +59,7 @@ python3 tools/append_rows_test.py   # upsert（既存uidは増やさず更新）
 python3 tools/claude_routine_test.py # claude-routine.sh の通し（fetch・push の再試行と、失敗したら収集を始めないこと。写しの上で回す）
 python3 tools/routine_result_test.py # 回の結果ファイル（outcome・reason の決め方、予定の行の数え方、書き込まないこと）
 python3 tools/claude_routine_result_test.py # claude-routine.sh の終わり方ごとに結果ファイルが残ること（通し）
+python3 tools/routine_notify_test.py # 通知ワークフロー（権限・起動の条件・送信の再試行。gh と curl は偽物）
 python3 tools/roster_test.py        # 行の会場表記から名簿へ収穫を紐づける規則（横取り・取りこぼし）
 python3 tools/clean_workdirs_test.py # temp/・ログ・robots キャッシュの掃除（消してはいけないもの・ロック・routine への結線）
 python3 tools/backfill_parking_test.py # 駐車場の列の追加と、名簿の parking を文から埋める規則（確実なものだけ・上書きしない）

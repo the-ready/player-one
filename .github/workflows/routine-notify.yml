@@ -1,0 +1,85 @@
+name: 週次収集の通知
+
+# 収集と自動修復が終わるたびに、結果の1行を Slack の専用チャンネルへ送る。
+# **GitHub の runner で動かす。** Raspberry Pi が止まっていて結果ファイルが残らなかった回も
+# 知らせるためである（docs/DESIGN.md 第13.8.3節）。Claude は起動せず、Claude の鍵も渡さない。
+
+on:
+  workflow_run:
+    workflows: ["週次データ収集", "週次収集の自動修復"]
+    types: [completed]
+
+# ジョブの注記（checks: read）と artifact（actions: read）を読むだけ。書き込みは持たない。
+permissions:
+  actions: read
+  contents: read
+  checks: read
+
+jobs:
+  notify:
+    if: >-
+      github.event.workflow_run.conclusion != 'skipped' &&
+      github.event.workflow_run.event != 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: リポジトリを取得
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: 結果の1行を作る
+        id: line
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WF_NAME: ${{ github.event.workflow_run.name }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          CREATED_AT: ${{ github.event.workflow_run.created_at }}
+        run: |
+          # 結果ファイルが取れない回も、分からないなりの1行（outcome=unknown）を送る
+          dir="$RUNNER_TEMP/result"
+          mkdir -p "$dir"
+          name="routine-result-$RUN_ID-$RUN_ATTEMPT"
+          id="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts?name=$name" --jq '.artifacts[0].id // empty')" || id=""
+          if [ -n "$id" ]; then
+            if gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$dir/result.zip"; then
+              unzip -o -q "$dir/result.zip" -d "$dir" || echo "::warning::結果の artifact を展開できませんでした"
+            fi
+          fi
+          workflow=routine-repair
+          if [ "$WF_NAME" = "週次データ収集" ]; then workflow=weekly-collect; fi
+          slot="$(TZ=Asia/Tokyo date -d "$CREATED_AT" +%F)" || slot=""
+          lost=()
+          if python3 tools/routine_result.py job-lost --run-id "$RUN_ID" --attempt "$RUN_ATTEMPT"; then
+            lost=(--job-lost)
+          fi
+          line="$(python3 tools/routine_result.py line --workflow "$workflow" --run-id "$RUN_ID" \
+            --attempt "$RUN_ATTEMPT" --file "$dir/$RUN_ID-$RUN_ATTEMPT.json" --slot "$slot" \
+            ${lost[@]+"${lost[@]}"})"
+          echo "line=$line" >> "$GITHUB_OUTPUT"
+
+      - name: Slack へ送る
+        # 1行が空なのは動作確認の回（push=false）で、何も送らない
+        if: steps.line.outputs.line != ''
+        env:
+          SLACK_CI_WEBHOOK_URL: ${{ secrets.SLACK_CI_WEBHOOK_URL }}
+          LINE: ${{ steps.line.outputs.line }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          if [ -z "$SLACK_CI_WEBHOOK_URL" ]; then
+            echo "::warning::通知先（secret）が未登録のため、通知しません"
+            exit 0
+          fi
+          python3 tools/routine_result.py payload --line "$LINE" --url "$RUN_URL" > "$RUNNER_TEMP/payload.json"
+          code=000
+          for wait in 0 10 30; do
+            if [ "$wait" != 0 ]; then sleep "$wait"; fi
+            code="$(curl -sS --max-time 30 -o /dev/null -w '%{http_code}' -X POST \
+              -H "Content-Type: application/json" \
+              --data-binary @"$RUNNER_TEMP/payload.json" \
+              "$SLACK_CI_WEBHOOK_URL")" || code=000
+            if [ "$code" = 200 ]; then exit 0; fi
+            echo "通知の送信に失敗しました (HTTP $code)"
+          done
+          echo "::error::通知を送れませんでした (HTTP $code)"
+          exit 1
