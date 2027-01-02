@@ -207,6 +207,46 @@ def check_scan_counts_lines_without_id():
     return (turns == 2 and t["cache_read"] == 14) or f"id の無い行: turns={turns} cr={t['cache_read']}"
 
 
+def check_token_usage_counts_capped():
+    # 子2体: 1体は60ターンに達し、もう1体は3ターン
+    def transcript(n):
+        return _write_transcript([_resp(f"msg_{n}_{i}", 10) for i in range(n)])
+    parent, a, b = transcript(2), transcript(60), transcript(3)
+    orig = budget.transcript_files
+    budget.transcript_files = lambda: (parent, [a, b])
+    try:
+        got = budget.token_usage()
+    finally:
+        budget.transcript_files = orig
+        for path in (parent, a, b):
+            os.remove(path)
+    return (got["capped"], got["sub_turns"], got["count"]) == (1, 63, 2) \
+        or f"capped={got['capped']} sub_turns={got['sub_turns']} count={got['count']}"
+
+
+def check_fetch_log_counts_duplicates():
+    orig = (budget.STATE_DIR, budget.STATE, budget.LOCK, budget.TOKEN_SAMPLE)
+    tmp = tempfile.mkdtemp()
+    budget.STATE_DIR = tmp
+    budget.STATE = os.path.join(tmp, "budget.json")
+    budget.LOCK = budget.STATE + ".lock"
+    budget.TOKEN_SAMPLE = os.path.join(tmp, "token_sample.json")
+    try:
+        for url in ("https://a.example/1", "https://a.example/1", "https://a.example/2"):
+            budget.note_fetch(url)
+        with open(budget.fetch_urls_path(), encoding="ascii") as f:
+            text = f.read()
+        if "example" in text or any(len(x) != 12 for x in text.split()):
+            return f"目印以外が残っている: {text!r}"
+        if budget.fetch_dup() != 1:
+            return f"重複は1のはずが {budget.fetch_dup()}"
+        budget.reset()
+        return budget.fetch_dup() == 0 and not os.path.exists(budget.fetch_urls_path()) \
+            or "reset で消えていない"
+    finally:
+        budget.STATE_DIR, budget.STATE, budget.LOCK, budget.TOKEN_SAMPLE = orig
+
+
 # ---------------------------------------------------------- 実際の利用率
 
 EVENT_NEW = {"type": "rate_limit_event", "rate_limit_info": {
@@ -399,6 +439,8 @@ CHECKS = [
     ("gate_fetch: 判定できないときは通す", check_fetch_unmeasurable_passes),
     ("記録: 応答1回をブロックの行数で重ねて数えない", check_scan_dedupes_blocks),
     ("記録: id の無い行は1行を1回として数える", check_scan_counts_lines_without_id),
+    ("記録: 60ターンに達した子の数と、子のターン数の合計", check_token_usage_counts_capped),
+    ("取得の記録: 目印だけを残して重複を数え、reset で空にする", check_fetch_log_counts_duplicates),
     ("利用率: rate_limit_event を読む（新旧の形式・対象外）", check_parse_event),
     ("利用率: 保存した標本を読み、古い標本は使わない", check_record_and_staleness),
     ("利用率: 5時間枠の2段の線と rejected", check_verdict_five_hour),

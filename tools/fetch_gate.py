@@ -288,6 +288,8 @@ def run_hook():
     # 誰にも見えていなかった（`tools/budget.py` の冒頭）。数えるのはこの1か所で
     # 足りる——全ての `WebFetch` がこのフックを通るためである。
     budget.bump("fetch" if d["ok"] else "blocked", waited=d.get("waited", 0.0))
+    if d["ok"]:
+        budget.note_fetch(url)
 
     if d["ok"]:
         # 許可のときは黙って通す（待ちはこの中で消化済み）。

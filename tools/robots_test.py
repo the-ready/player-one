@@ -12,8 +12,11 @@ robots.txt の解釈は「取得してよいか」を決める最後の砦なの
 `robots_rules.py` を自前で持っている理由がそのまま現れたことになる。
 """
 
+import contextlib
+import io
 import os
 import sys
+import tempfile
 from urllib.robotparser import RobotFileParser
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -132,6 +135,20 @@ API_EXCEPTION_GUARD_CASES = [
 ]
 
 
+def roster_leaves_fetch_log_alone():
+    orig = (fg.gate, fg.roster_urls, fg.budget.STATE_DIR, sys.argv)
+    fg.gate = lambda url, **kw: {"url": url, "ok": True, "reason": "", "waited": 0.0}
+    fg.roster_urls = lambda name: ["https://a.example/", "https://b.example/"]
+    fg.budget.STATE_DIR = tempfile.mkdtemp()
+    sys.argv = ["fetch_gate.py", "--roster", sorted(fg.ROSTERS)[0], "--json"]
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            fg.main()
+        return not os.path.exists(fg.budget.fetch_urls_path())
+    finally:
+        fg.gate, fg.roster_urls, fg.budget.STATE_DIR, sys.argv = orig
+
+
 def run():
     fails, stdlib_diff = 0, 0
 
@@ -171,7 +188,12 @@ def run():
             print(f"✗ {name}\n    {url}  期待 {want} / 実際 {got}")
             fails += 1
 
-    total = len(CASES) + len(DECIDE_CASES) + len(API_CASES) + len(API_EXCEPTION_GUARD_CASES) + 1
+    # 事前の一括判定（--roster）はページを取らないので、取得の記録を増やさない
+    if not roster_leaves_fetch_log_alone():
+        print("✗ --roster で fetch-urls.log が増えた")
+        fails += 1
+
+    total = len(CASES) + len(DECIDE_CASES) + len(API_CASES) + len(API_EXCEPTION_GUARD_CASES) + 2
     print(f"\n{total - fails}/{total} 件が期待どおり")
     if stdlib_diff:
         print(f"※ この環境の urllib.robotparser は {stdlib_diff} 件で結果が異なる"

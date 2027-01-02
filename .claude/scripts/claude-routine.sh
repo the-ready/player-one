@@ -160,6 +160,10 @@ RESULT_REASON=""      # 終了の理由。先に入った値を保つ
 RESULT_STARTED=0      # 1 なら、後始末で結果ファイルを書き上げる
 RESULT_COMMITTED=0    # 1 は、この回のコミットを作り、push まで済んだとき
 SYNC_FAILURE=env      # sync_with_origin が失敗した理由
+RESULT_MODEL=""       # モデルが決まってから入れる（実行時の設定の記録に使う）
+RESULT_SUBAGENT_MODEL=""
+RESULT_COST=""
+RESULT_TURNS=""
 
 log() {
   local msg
@@ -199,7 +203,15 @@ result_tool() {
   if [ "$rc" -ne 0 ]; then
     log "WARNING: 結果ファイルを書けませんでした（exit=$rc。収集には影響しません）"
     log_output "$(printf '%s\n' "$out" | tail -n 20)"
+    return 0
   fi
+  local line
+  while IFS= read -r line; do
+    case "$line" in
+      run=*) log "[RUN] $line" ;;
+      "[結果]"*) log "WARNING: $line" ;;
+    esac
+  done <<< "$out"
   return 0
 }
 
@@ -207,7 +219,23 @@ result_tool() {
 finish_result() {
   [ "$RESULT_STARTED" -eq 1 ] || return 0
   RESULT_STARTED=0
-  result_tool finish --reason "$RESULT_REASON" --committed "$RESULT_COMMITTED"
+  result_tool finish --reason "$RESULT_REASON" --committed "$RESULT_COMMITTED" \
+    --cost "$RESULT_COST" --turns "$RESULT_TURNS" \
+    --model "$RESULT_MODEL" --subagent-model "$RESULT_SUBAGENT_MODEL"
+}
+
+# 費用・ターン数・親と子の内訳を残す。計測できなくても収集は進める。
+record_usage() {
+  local sid="" dump="$RUN_STATE/budget.json"
+  local -a limit=()
+  [ -f "$RUN_STATE/cost" ] && RESULT_COST="$(cat "$RUN_STATE/cost" 2>/dev/null)"
+  [ -f "$RUN_STATE/turns" ] && RESULT_TURNS="$(cat "$RUN_STATE/turns" 2>/dev/null)"
+  [ -f "$RUN_STATE/session_id" ] && sid="$(cat "$RUN_STATE/session_id" 2>/dev/null)"
+  command -v timeout >/dev/null 2>&1 && limit=(timeout -k 10 60)
+  CLAUDE_CODE_SESSION_ID="$sid" ${limit[@]+"${limit[@]}"} \
+    python3 "$REPO_DIR/tools/budget.py" --json > "$dump" 2>/dev/null \
+    || log "WARNING: この回の消費を測れませんでした（収集には影響しません）"
+  result_tool usage --budget "$dump" --cost "$RESULT_COST" --turns "$RESULT_TURNS"
 }
 
 die() {
@@ -704,6 +732,9 @@ fi
 
 log "実行スキル: ${ROUTINE_SKILL} / サブエージェントの同時実行数: ${SUBAGENT_LIMIT}（孫の起動は settings.json で禁止） / 親モデル: ${ROUTINE_MODEL} / 子モデル: ${ROUTINE_SUBAGENT_MODEL}"
 
+RESULT_MODEL="$ROUTINE_MODEL"
+RESULT_SUBAGENT_MODEL="$ROUTINE_SUBAGENT_MODEL"
+
 RUN_STATE="$(mktemp -d "$LOG_DIR/.run.XXXXXX")" || die "一時ディレクトリを作成できません"
 
 # 手順は「ファイルを読め」ではなくスラッシュコマンドで渡す。
@@ -880,6 +911,9 @@ log "Claude Code を起動します（上限 ${ROUTINE_TIMEOUT_SEC} 秒）"
         system)
           subtype=$(printf '%s' "$line" | jq -r '.subtype // empty' 2>/dev/null)
           echo "[$ts] [SYSTEM:$subtype] セッション開始" >> "$LOG_FILE"
+          if [ ! -s "$RUN_STATE/session_id" ]; then
+            printf '%s' "$line" | jq -r '.session_id // empty' > "$RUN_STATE/session_id" 2>/dev/null
+          fi
           ;;
         assistant)
           printf '%s' "$line" | jq -c '.message.content[]?' 2>/dev/null | while IFS= read -r block; do
@@ -918,6 +952,8 @@ log "Claude Code を起動します（上限 ${ROUTINE_TIMEOUT_SEC} 秒）"
           printf '%s\n' "${result_subtype:-unknown}" > "$RUN_STATE/result_subtype"
           printf '%s\n' "${is_error:-}" > "$RUN_STATE/is_error"
           printf '%s\n' "${result_text:-}" > "$RUN_STATE/result_text"
+          printf '%s\n' "${cost:-}" > "$RUN_STATE/cost"
+          printf '%s' "$line" | jq -r '.num_turns // empty' > "$RUN_STATE/turns" 2>/dev/null
           echo "[$ts] [FINAL] subtype=${result_subtype} is_error=${is_error} cost=\$${cost} : ${result_text}" >> "$LOG_FILE"
           ;;
       esac
@@ -927,6 +963,7 @@ CLAUDE_EXIT=${PIPESTATUS[0]}
 
 stop_probe_loop
 log "$(python3 "$REPO_DIR/tools/budget.py" --run-end --skill "$ROUTINE_SKILL" 2>&1 | head -3)"
+record_usage
 
 RESULT_SUBTYPE=""
 IS_ERROR=""

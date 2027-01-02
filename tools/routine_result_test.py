@@ -290,6 +290,66 @@ def _():
     return got == want or f"{got}"
 
 
+@check("usage.json は費用・ターン数・親子の内訳を数だけで持つ")
+def _():
+    with Box([urgent("甲")]) as b:
+        b.start()
+        dump = os.path.join(rr.ROOT, "budget.json")
+        tokens = {"parent": {"output": 5, "note": "文章"}, "subagents": {"output": 7}, "count": 2,
+                  "worst_subagent": {"turns": 60}, "capped": 1, "sub_turns": 63, "files": 3}
+        rr.write_json(dump, {"totals": {"search": 4, "fetch": 9}, "tokens": tokens,
+                             "ratelimit": {"status": "allowed"}})
+        budget.note_fetch("https://a.example/")
+        budget.note_fetch("https://a.example/")
+        b.run("usage", "--run-id", "9", "--attempt", "1", "--skill", "kanto-event-collector",
+              "--budget", dump, "--cost", "12.5", "--turns", "abc")
+        got = rr.read_json(rr.result_path("9", 1)[:-5] + ".usage.json")
+        want = {"v": 1, "run_id": "9", "attempt": 1, "dataset": "events",
+                "cost_usd": 12.5, "turns": None, "capped": 1, "sub_turns": 63, "search": 4,
+                "fetch": 9, "fetch_dup": 1,
+                "tokens": {"parent": {"output": 5}, "subagents": {"output": 7}, "count": 2,
+                           "worst_subagent": {"turns": 60}}}
+        return expect(got, **want)
+
+
+@check("計測できなかった回の usage.json は、取れない値が null")
+def _():
+    with Box([urgent("甲")]) as b:
+        b.run("usage", "--run-id", "9", "--attempt", "1", "--skill", "kanto-live-collector",
+              "--budget", os.path.join(rr.ROOT, "無い.json"))
+        got = rr.read_json(rr.result_path("9", 1)[:-5] + ".usage.json")
+        return expect(got, dataset="lives", cost_usd=None, tokens=None, search=None, fetch_dup=0)
+
+
+@check("detail はモデルと effort。一覧に無いモデルは other、設定が無ければ unknown")
+def _():
+    with Box([urgent("甲")]) as b:
+        orig = os.environ.get("CLAUDE_CONFIG_DIR")
+        os.environ["CLAUDE_CONFIG_DIR"] = rr.ROOT
+        try:
+            b.start()
+            args = ("--committed", "1", "--model", "claude-x", "--subagent-model", "inherit",
+                    "--cost", "3.5", "--turns", "42")
+            b.finish(*args)
+            got = expect(b.result(), cost_usd=3.5, turns=42,
+                         detail={"model": "other", "subagent_model": "inherit",
+                                 "effort": "unknown"})
+            if got is not True:
+                return got
+            rr.write_json(os.path.join(rr.ROOT, "settings.json"), {"effortLevel": "xhigh"})
+            b.finish(*args)
+            if b.result()["detail"]["effort"] != "xhigh":
+                return f"effort: {b.result()['detail']}"
+        finally:
+            if orig is None:
+                del os.environ["CLAUDE_CONFIG_DIR"]
+            else:
+                os.environ["CLAUDE_CONFIG_DIR"] = orig
+        b.start()
+        b.finish("--reason", "env")
+        return expect(b.result(), detail={}, cost_usd=None)
+
+
 def main():
     fails = 0
     for name, fn in CHECKS:

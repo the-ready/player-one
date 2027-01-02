@@ -4,6 +4,8 @@
     python3 tools/routine_result.py start  --run-id ID --attempt N --skill S [--test]
     python3 tools/routine_result.py finish --run-id ID --attempt N [--committed 0|1]
             [--reason R] [--outcome O] [--workflow W] [--skill S] [--test]
+    python3 tools/routine_result.py usage  --run-id ID --attempt N --skill S
+            --budget FILE [--cost USD] [--turns N]
     python3 tools/routine_result.py reason --reason R
 
 置き場所は `.claude/logs/result/<run_id>-<attempt>.json`（git には入れない）。
@@ -179,6 +181,67 @@ def start(args):
     return 0
 
 
+# ---------------------------------------------------------------- usage
+
+MODELS = ("haiku", "sonnet", "opus", "inherit")
+EFFORTS = ("low", "medium", "high", "xhigh", "max")
+
+
+def _number(v, cast=float):
+    """数として読めなければ None（公開の記録に文章が混ざらないようにする）。"""
+    try:
+        n = cast(v)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return n if n == n and n not in (float("inf"), float("-inf")) else None
+
+
+def _numbers(obj):
+    """入れ子の辞書から、数の値だけを残す。"""
+    if isinstance(obj, dict):
+        out = {k: _numbers(v) for k, v in obj.items()}
+        return {k: v for k, v in out.items() if v is not None}
+    return obj if isinstance(obj, (int, float)) else None
+
+
+def effort_level():
+    """runner のユーザー設定の effortLevel。読めなければ unknown。"""
+    base = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    v = (read_json(os.path.join(base, "settings.json")) or {}).get("effortLevel")
+    return v if v in EFFORTS else "unknown"
+
+
+def detail(args):
+    """実行時の設定。モデルが決まる前に終わった回は空。"""
+    if not args.model:
+        return {}
+    known = lambda v: v if v in MODELS else "other"          # noqa: E731
+    return {"model": known(args.model), "subagent_model": known(args.subagent_model),
+            "effort": args.effort if args.effort in EFFORTS else effort_level()}
+
+
+def usage(args):
+    """費用・ターン数・親と子の内訳を `<run_id>-<attempt>.usage.json` に書く（数だけ）。"""
+    import budget
+    base = read_json(result_path(args.run_id, args.attempt)) or {}
+    st = read_json(args.budget) or {}
+    tk = st.get("tokens") if isinstance(st.get("tokens"), dict) else {}
+    totals = st.get("totals") if isinstance(st.get("totals"), dict) else {}
+    tokens = {k: tk.get(k) for k in ("parent", "subagents", "count", "worst_subagent")}
+    out = {
+        "v": 1, "run_id": str(args.run_id), "attempt": int(args.attempt),
+        "dataset": base.get("dataset") or DATASETS.get(args.skill),
+        "slot": base.get("slot") or _now().date().isoformat(),
+        "cost_usd": _number(args.cost), "turns": _number(args.turns, int),
+        "tokens": _numbers(tokens) if tk else None,
+        "capped": _number(tk.get("capped"), int), "sub_turns": _number(tk.get("sub_turns"), int),
+        "search": _number(totals.get("search"), int), "fetch": _number(totals.get("fetch"), int),
+        "fetch_dup": budget.fetch_dup(),
+    }
+    write_json(result_path(args.run_id, args.attempt)[:-len(".json")] + ".usage.json", out)
+    return 0
+
+
 # ---------------------------------------------------------------- finish
 
 def _window_u(sample, name):
@@ -284,6 +347,13 @@ def finish(args):
         if args.reason == "lock_busy" and res["dataset"] is None:
             return 0
     res["workflow"] = args.workflow
+    for key, value in (("cost_usd", _number(args.cost)), ("turns", _number(args.turns, int))):
+        if value is not None:
+            res[key] = value
+    try:
+        res["detail"] = detail(args) or res.get("detail") or {}
+    except Exception as e:                                   # noqa: BLE001
+        _warn("実行時の設定", e)
     if args.test:
         res["test"] = True
 
@@ -361,21 +431,30 @@ def replaced_reason(args):
 def main(argv=None):
     p = argparse.ArgumentParser(description="回の結果ファイルを書く")
     sub = p.add_subparsers(dest="cmd", required=True)
-    for name in ("start", "finish"):
+    for name in ("start", "finish", "usage"):
         q = sub.add_parser(name)
         q.add_argument("--run-id", required=True)
         q.add_argument("--attempt", required=True, type=int)
         q.add_argument("--workflow", default="weekly-collect")
         q.add_argument("--skill", default="")
         q.add_argument("--test", action="store_true", help="動作確認の回（push しない）")
+        if name in ("finish", "usage"):
+            q.add_argument("--cost", default="")
+            q.add_argument("--turns", default="")
+        if name == "usage":
+            q.add_argument("--budget", required=True, help="budget.py --json の出力")
         if name == "finish":
+            q.add_argument("--model", default="")
+            q.add_argument("--subagent-model", default="")
+            q.add_argument("--effort", default="")
             q.add_argument("--committed", type=int, choices=(0, 1), default=0)
             q.add_argument("--reason", default="")
             q.add_argument("--outcome", default="")
     q = sub.add_parser("reason")
     q.add_argument("--reason", required=True)
     args = p.parse_args(argv)
-    return {"start": start, "finish": finish, "reason": replaced_reason}[args.cmd](args)
+    return {"start": start, "finish": finish, "usage": usage,
+            "reason": replaced_reason}[args.cmd](args)
 
 
 if __name__ == "__main__":
