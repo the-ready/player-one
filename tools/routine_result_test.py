@@ -350,6 +350,112 @@ def _():
         return expect(b.result(), detail={}, cost_usd=None)
 
 
+EXAMPLE = ("[player-one] v=1 workflow=weekly-collect outcome=partial reason=quota_5h "
+           "dataset=movies slot=2026-12-10 missed=41/120 carried=336/383 run=48362364074 attempt=1")
+
+
+def _line(b, *argv):
+    return b.run("line", "--workflow", "weekly-collect", "--run-id", "48362364074",
+                 "--attempt", "1", *argv).strip()
+
+
+def _put(b, **values):
+    res = rr._blank("48362364074", 1)
+    res.update(state="finished", outcome="partial", reason="quota_5h", dataset="movies",
+               slot="2026-12-10", planned=120, missed=41, rows=383, carried=336)
+    res.update(values)
+    rr.write_json(rr.result_path("48362364074", 1), res)
+
+
+@check("1行は決まった例と1字も違わない（--slot よりファイルの slot を使う）")
+def _():
+    with Box([]) as b:
+        _put(b)
+        got = _line(b, "--slot", "2026-01-01")
+        return (got == EXAMPLE and bool(rr.LINE_RE.fullmatch(got))) or got
+
+
+@check("どの outcome もそのまま出て、式に合う")
+def _():
+    with Box([]) as b:
+        for o in rr.OUTCOMES:
+            _put(b, outcome=o)
+            got = _line(b)
+            if f"outcome={o} " not in got or not rr.LINE_RE.fullmatch(got):
+                return f"{o}: {got}"
+        return True
+
+
+@check("一覧に無い値は、その項目だけを置き換える")
+def _():
+    with Box([]) as b:
+        _put(b, outcome="すごい", reason="store_error", dataset="foods", missed="4", carried=10**7)
+        got = _line(b)
+        want = ("[player-one] v=1 workflow=weekly-collect outcome=unknown reason=unknown "
+                "dataset=- slot=2026-12-10 missed=- carried=- run=48362364074 attempt=1")
+        return got == want or got
+
+
+@check("ファイルが無い・読めない回は unknown。job-lost なら runner_lost")
+def _():
+    with Box([]) as b:
+        got = _line(b, "--slot", "2027-01-06")              # 水曜
+        want = ("[player-one] v=1 workflow=weekly-collect outcome=unknown reason=unknown "
+                "dataset=events slot=2027-01-06 missed=- carried=- run=48362364074 attempt=1")
+        if got != want:
+            return got
+        os.makedirs(rr.RESULT_DIR, exist_ok=True)
+        with open(rr.result_path("48362364074", 1), "w", encoding="utf-8") as f:
+            f.write("{壊れた")
+        got = _line(b, "--slot", "2027-01-04", "--job-lost")  # 月曜は定期でない
+        return ("reason=runner_lost dataset=- slot=2027-01-04" in got) or got
+
+
+@check("started のままの回は interrupted。job-lost なら runner_lost")
+def _():
+    with Box([]) as b:
+        _put(b, state="started", outcome="failed", reason="unknown", slot="2027-01-07")
+        got = _line(b, "--slot", "2027-01-08")
+        if "outcome=unknown reason=interrupted dataset=movies slot=2027-01-07 missed=- carried=-" \
+                not in got:
+            return got
+        got = _line(b, "--job-lost")
+        return "outcome=unknown reason=runner_lost " in got or got
+
+
+@check("test の回と、数字でない run_id の回は、1行を出さない")
+def _():
+    with Box([]) as b:
+        _put(b, test=True)
+        if _line(b):
+            return "test の回で出た"
+        got = b.run("line", "--workflow", "weekly-collect", "--run-id", "local-1", "--attempt", "1")
+        return got == "" or got
+
+
+@check("修復: 直した回は対象の種類と日付を写し、noop は種類を持たない。test は写す")
+def _():
+    with Box([]) as b:
+        _put(b, dataset="lives", slot="2026-12-11", test=False)
+
+        def repair(outcome, reason):
+            b.run("finish", "--workflow", "routine-repair", "--run-id", "9", "--attempt", "1",
+                  "--outcome", outcome, "--reason", reason,
+                  "--from-run", "48362364074", "--from-attempt", "1")
+            return b.result()
+
+        got = expect(repair("failed", "verify_failed"), dataset="lives", slot="2026-12-11",
+                     outcome="failed", reason="verify_failed", from_run="48362364074",
+                     from_attempt=1, planned=None, rows=None, started_at=None, test=False)
+        if got is not True:
+            return got
+        res = repair("noop", "none")
+        if res["dataset"] is not None or res["slot"] == "2026-12-11" or "from_run" in res:
+            return f"noop: {res}"
+        _put(b, test=True)
+        return expect(repair("ok", "none"), test=True)
+
+
 def main():
     fails = 0
     for name, fn in CHECKS:

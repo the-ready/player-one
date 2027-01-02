@@ -140,6 +140,35 @@ jobs:
           echo "::warning title=pages-dispatch-failed::pages.yml の起動に失敗しました (HTTP $code)"
           cat /tmp/pages-dispatch-response.txt || true
 
+      # 通知ワークフローが止まった回でも、GitHub の記録から結果を読めるようにする
+      # （docs/DESIGN.md 第13.8.3節）。この3つのステップが失敗しても、回の結果は変えない。
+      - name: 結果の1行を注記に出す
+        if: always() && github.event.inputs.push != 'false'
+        continue-on-error: true
+        run: |
+          if [ ! -f tools/routine_result.py ]; then exit 0; fi
+          line="$(python3 tools/routine_result.py line --workflow weekly-collect --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT")" || exit 0
+          if [ -n "$line" ]; then echo "::notice title=player-one-result::$line"; fi
+
+      # upload-artifact は既定でピリオドで始まるフォルダを上げないため、写してから上げる
+      - name: 結果ファイルを写す
+        if: always()
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/routine-result"
+          rm -f "$RUNNER_TEMP/routine-result/"*.json
+          cp .claude/logs/result/"$GITHUB_RUN_ID"-"$GITHUB_RUN_ATTEMPT"*.json "$RUNNER_TEMP/routine-result/" 2>/dev/null || true
+
+      - name: 結果ファイルを保存
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: routine-result-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/routine-result/*.json
+          retention-days: 30
+          if-no-files-found: ignore
+
       - name: 実行ログを保存
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
