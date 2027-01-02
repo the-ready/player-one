@@ -185,8 +185,13 @@ if [ "$VERIFY_OK" -eq 1 ]; then
   log "コミットしました: $msg"
 
   branch="$(git rev-parse --abbrev-ref HEAD)"
+  # 回数と待ちは claude-routine.sh の push と同じ（6回、10秒から倍）。値が整数でなければ
+  # 既定に戻す（比較に失敗して再試行が終わらなくなるのを防ぐ）。
+  retry="${ROUTINE_GIT_RETRY:-6}"
+  delay="${ROUTINE_GIT_RETRY_DELAY:-10}"
+  case "$retry" in ''|*[!0-9]*) retry=6 ;; esac
+  case "$delay" in ''|*[!0-9]*) delay=10 ;; esac
   attempt=1
-  delay=2
   while :; do
     out="$(git push -u origin "$branch" 2>&1)"
     rc=$?
@@ -195,11 +200,11 @@ if [ "$VERIFY_OK" -eq 1 ]; then
       log "origin/$branch に push しました"
       break
     fi
-    if [ "$attempt" -ge 4 ]; then
+    if [ "$attempt" -ge "$retry" ]; then
       log "ERROR: push に失敗しました（${attempt}回試行）。コミットはローカルに残っています"
       exit 1
     fi
-    log "WARNING: push に失敗しました。${delay}秒後に再試行します（${attempt}/4）"
+    log "WARNING: push に失敗しました。${delay}秒後に再試行します（${attempt}/${retry}）"
     sleep "$delay"
     attempt=$((attempt + 1))
     delay=$((delay * 2))

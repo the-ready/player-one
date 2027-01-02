@@ -43,7 +43,9 @@
 # 環境変数（すべて任意）
 # ============================================================
 #   ROUTINE_TIMEOUT_SEC  Claude 実行の上限秒数（既定 21600 = 6時間）
-#   ROUTINE_GIT_RETRY    fetch / push の試行回数（既定 4。2,4,8秒…と待つ）
+#   ROUTINE_GIT_RETRY    fetch / push の試行回数（既定 6）
+#   ROUTINE_GIT_RETRY_DELAY  再試行の前に待つ秒数の初期値（既定 10。1回ごとに倍にし、
+#                        既定では 10・20・40・80・160 秒、合計 310 秒まで通信の回復を待つ）
 #   ROUTINE_BRANCH       push 先ブランチ（既定は現在のブランチ）
 #   ROUTINE_PUSH         0 にすると commit までで push しない
 #   ROUTINE_CLAUDE_BIN   使う claude の実体を固定する（既定は自動検出）
@@ -67,7 +69,8 @@ usage() {
 
 環境変数:
   ROUTINE_TIMEOUT_SEC  Claude 実行の上限秒数（既定 21600）
-  ROUTINE_GIT_RETRY    fetch / push の試行回数（既定 4）
+  ROUTINE_GIT_RETRY    fetch / push の試行回数（既定 6）
+  ROUTINE_GIT_RETRY_DELAY  再試行の待ちの初期値（秒。既定 10。1回ごとに倍）
   ROUTINE_BRANCH       push 先ブランチ（既定は現在のブランチ）
   ROUTINE_PUSH         0 で push を行わない
   ROUTINE_CLAUDE_BIN   使う claude の実体を固定する（既定は自動検出）
@@ -77,7 +80,8 @@ USAGE
 }
 
 ROUTINE_TIMEOUT_SEC="${ROUTINE_TIMEOUT_SEC:-21600}"
-ROUTINE_GIT_RETRY="${ROUTINE_GIT_RETRY:-4}"
+ROUTINE_GIT_RETRY="${ROUTINE_GIT_RETRY:-6}"
+ROUTINE_GIT_RETRY_DELAY="${ROUTINE_GIT_RETRY_DELAY:-10}"
 ROUTINE_BRANCH="${ROUTINE_BRANCH:-}"
 ROUTINE_PUSH="${ROUTINE_PUSH:-1}"
 ROUTINE_CLAUDE_BIN="${ROUTINE_CLAUDE_BIN:-}"
@@ -102,6 +106,9 @@ case "$ROUTINE_GIT_RETRY" in
   ''|*[!0-9]*) echo "ROUTINE_GIT_RETRY は整数で指定してください: $ROUTINE_GIT_RETRY" >&2; exit 2 ;;
 esac
 [ "$ROUTINE_GIT_RETRY" -lt 1 ] && ROUTINE_GIT_RETRY=1
+case "$ROUTINE_GIT_RETRY_DELAY" in
+  ''|*[!0-9]*) echo "ROUTINE_GIT_RETRY_DELAY は秒数（整数）で指定してください: $ROUTINE_GIT_RETRY_DELAY" >&2; exit 2 ;;
+esac
 
 # ============================================================
 # パスの解決
@@ -435,11 +442,11 @@ git_q() {
 git_retry() {
   # git_retry <説明> <git の引数...>  ネットワーク越しの操作を指数バックオフで再試行する
   local desc="$1"; shift
-  local attempt=1 delay=2 rc=0
+  local attempt=1 delay="$ROUTINE_GIT_RETRY_DELAY" rc=0
   while :; do
-    if git_q "$@"; then
-      return 0
-    fi
+    # `if git_q …; then …; fi` の後の $? は、失敗していても 0 になる（if 文そのものの
+    # 終了コード）。失敗が成功として返らないよう、&& でつないで git の終了コードを拾う。
+    git_q "$@" && return 0
     rc=$?
     if [ "$attempt" -ge "$ROUTINE_GIT_RETRY" ]; then
       log "ERROR: ${desc}に失敗しました（${attempt}回試行, exit=$rc）"
@@ -1102,7 +1109,7 @@ quarantine_and_restore() {
 # 成功時：コミットして push（旧: 手順ファイルの「4. git push」）
 # ============================================================
 push_with_retry() {
-  local attempt=1 delay=2
+  local attempt=1 delay="$ROUTINE_GIT_RETRY_DELAY"
   if [ "$ROUTINE_PUSH" != "1" ]; then
     log "ROUTINE_PUSH=0 のため push はしません（コミットはローカルに残ります）"
     return 0
