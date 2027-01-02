@@ -1,0 +1,382 @@
+#!/usr/bin/env python3
+"""回ごとの結果を1つのファイルに残す（標準ライブラリだけ）。
+
+    python3 tools/routine_result.py start  --run-id ID --attempt N --skill S [--test]
+    python3 tools/routine_result.py finish --run-id ID --attempt N [--committed 0|1]
+            [--reason R] [--outcome O] [--workflow W] [--skill S] [--test]
+    python3 tools/routine_result.py reason --reason R
+
+置き場所は `.claude/logs/result/<run_id>-<attempt>.json`（git には入れない）。
+`start` は収集を始める前に state=started で書き、`finish` はどの終わり方でも
+state=finished で上書きする。後始末が間に合わずに強制終了された回は started のまま残る。
+
+**この道具の失敗で収集を止めない。** 呼び出し側（`claude-routine.sh`）は終了コードを
+見て警告を残すだけで、先へ進む。中でも、計算できなかった項目は null にして、
+結果（outcome と reason）は必ず書く。
+
+このリポジトリは公開なので、入れる値は数・日時・一覧にある語だけにする（文章を入れない）。
+"""
+
+import argparse
+import contextlib
+import csv
+import json
+import os
+import re
+import sys
+from datetime import date, datetime, timedelta, timezone
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOOLS = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, TOOLS)
+
+RESULT_DIR = os.path.join(ROOT, ".claude", "logs", "result")
+PLANNED = os.path.join(ROOT, "data", ".run", "result-planned.json")
+SCHEDULE_FILE = os.path.join(ROOT, ".claude", "skills", "weekly-routine", "SKILL.md")
+
+REPO = "player-one"
+JST = timezone(timedelta(hours=9))
+
+DATASETS = {"kanto-event-collector": "events",
+            "kanto-movie-collector": "movies",
+            "kanto-live-collector": "lives"}
+
+OUTCOMES = ("ok", "partial", "skipped", "failed", "noop", "paused")
+REASONS = ("none", "quota_5h", "quota_7d", "auth", "git_unreachable", "env", "lock_busy",
+           "timeout", "session_error", "no_research", "verify_failed", "push_failed",
+           "interrupted", "runner_lost", "resume_exhausted", "unknown")
+
+PARTIAL_RATIO_DEFAULT = 0.50
+
+
+def _warn(what, e):
+    print(f"[結果] {what}を計算できませんでした: {type(e).__name__}: {e}", file=sys.stderr)
+
+
+def _now():
+    return datetime.now(JST)
+
+
+def _iso(epoch):
+    if not isinstance(epoch, (int, float)):
+        return None
+    return datetime.fromtimestamp(epoch, JST).isoformat(timespec="seconds")
+
+
+def result_path(run_id, attempt):
+    safe = re.sub(r"[^A-Za-z0-9_-]", "_", str(run_id))
+    return os.path.join(RESULT_DIR, f"{safe}-{int(attempt)}.json")
+
+
+def read_json(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            obj = json.load(f)
+    except (OSError, ValueError):
+        return None
+    return obj if isinstance(obj, dict) else None
+
+
+def write_json(path, obj):
+    """一時ファイルに書いてから置き換える（途中で止まっても壊れたファイルを残さない）。"""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False, indent=1)
+        f.write("\n")
+    os.replace(tmp, path)
+
+
+def _blank(run_id, attempt, workflow="weekly-collect"):
+    return {
+        "v": 1, "repo": REPO, "run_id": str(run_id), "attempt": int(attempt),
+        "workflow": workflow, "dataset": None, "slot": _now().date().isoformat(),
+        "state": "started", "outcome": "failed", "reason": "unknown",
+        "planned": None, "missed": None, "rows": None, "carried": None,
+        "detail": {}, "by_pref": None,
+        "usage": {"start": None, "end": None},
+        "preflight": {"verdict": "run", "why": "none"},
+        "cost_usd": None, "turns": None, "started_at": None, "finished_at": None,
+        "test": False,
+    }
+
+
+def schedule_dataset(weekday):
+    """曜日番号（1〜7）の定期の回が集めるデータの種類。定期の曜日でなければ None。"""
+    try:
+        with open(SCHEDULE_FILE, encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        return None
+    inside = False
+    for line in text.splitlines():
+        t = line.strip()
+        if t == "```schedule":
+            inside = True
+        elif inside and t.startswith("```"):
+            break
+        elif inside:
+            cols = t.split()
+            if len(cols) >= 2 and cols[0] == str(weekday):
+                return DATASETS.get(cols[1])
+    return None
+
+
+def read_rows(dataset):
+    with open(os.path.join(ROOT, "data", f"{dataset}.csv"), newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+# ---------------------------------------------------------------- start
+
+def planned_uids(dataset, today):
+    """開始時点で最優先（tier A）の行の uid。終了日を過ぎた行は除く。
+
+    前回の未確認行は、この時点ではまだ「書く側」の記録（pending）にある。読む側へ移るのは
+    今回の `append_rows.py --init` のときなので、同じ計算を書き込まずに行い、
+    `--worklist` と同じ「上げるだけ」の引き上げをする。
+    """
+    import prev_rows as pr
+    name = f"{dataset}.csv"
+    rows = read_rows(dataset)
+    kept = {}
+    try:
+        kept = {o["uid"]: o for o in pr.rotated_unverified(name, rows, today)}
+    except (OSError, ValueError, KeyError) as e:
+        _warn("前回の未確認行の引き上げ", e)
+    uids = []
+    for r in rows:
+        if pr.is_ended(name, r, today):
+            continue
+        u = pr.row_uid(name, r)
+        tier, _ = pr.tier_of(name, r, today)
+        k = (kept.get(u) or {}).get("tier")
+        if k in ("A", "B", "C") and k < tier:
+            tier = k
+        if tier == "A":
+            uids.append(u)
+    return sorted(set(uids))
+
+
+def start(args):
+    res = _blank(args.run_id, args.attempt, args.workflow)
+    res["dataset"] = DATASETS.get(args.skill)
+    res["started_at"] = _now().isoformat(timespec="seconds")
+    res["test"] = bool(args.test)
+    path = result_path(args.run_id, args.attempt)
+    write_json(path, res)
+    # ここから先が失敗しても、started のファイルは残っている
+    with contextlib.suppress(OSError):
+        os.remove(PLANNED)
+    if res["dataset"]:
+        try:
+            uids = planned_uids(res["dataset"], date.fromisoformat(res["slot"]))
+            write_json(PLANNED, {"run_id": res["run_id"], "attempt": res["attempt"], "uids": uids})
+            res["planned"] = len(uids)
+            write_json(path, res)
+        except Exception as e:                               # noqa: BLE001
+            _warn("予定の行数", e)
+    return 0
+
+
+# ---------------------------------------------------------------- finish
+
+def _window_u(sample, name):
+    w = (sample or {}).get(name)
+    if isinstance(w, dict) and isinstance(w.get("u"), (int, float)):
+        return w["u"]
+    return None
+
+
+def _usage(sample, resets):
+    if not isinstance(sample, dict):
+        return None
+    out = {}
+    for short, name in (("h5", "five_hour"), ("d7", "seven_day")):
+        u = _window_u(sample, name)
+        out[short] = None if u is None else int(round(u * 100))
+    if resets:
+        for short, name in (("reset5", "five_hour"), ("reset7", "seven_day")):
+            out[short] = _iso((sample.get(name) or {}).get("reset"))
+    return out
+
+
+def _fresh(sample, since):
+    """この回の開始より後に測った標本だけを返す（前の回の値が残るため）。"""
+    if isinstance(sample, dict) and isinstance(sample.get("at"), (int, float)) \
+            and since is not None and sample["at"] >= since:
+        return sample
+    return None
+
+
+def _samples(since):
+    """(開始時の標本, 終了時の標本)。"""
+    import budget
+    run = read_json(budget.RATELIMIT_RUN) or {}
+    first = run.get("start") if _fresh({"at": run.get("at")}, since) else None
+    return first, _fresh(budget.meter(max_age=600), since)
+
+
+def quota_reason(sample):
+    """利用率が線以上なら quota_5h か quota_7d。どちらでもなければ None。"""
+    if not sample:
+        return None
+    import budget
+    five = _window_u(sample, "five_hour")
+    if five is not None and five >= budget.FIVE_HOUR_NO_NEW_WAVE:
+        return "quota_5h"
+    seven = _window_u(sample, "seven_day")
+    if seven is not None and seven >= budget.seven_day_line(sample)[0]:
+        return "quota_7d"
+    return None
+
+
+def partial_ratio():
+    try:
+        v = float(os.environ.get("RESULT_PARTIAL_RATIO", ""))
+    except ValueError:
+        return PARTIAL_RATIO_DEFAULT
+    return v if v > 0 else PARTIAL_RATIO_DEFAULT
+
+
+def _by_pref(rows, uid_of, carried):
+    out = {}
+    for r in rows:
+        slot = out.setdefault((r.get("pref") or "").strip() or "-", {"rows": 0, "carried": 0})
+        slot["rows"] += 1
+        if uid_of(r) in carried:
+            slot["carried"] += 1
+    return out
+
+
+def _count(res, committed):
+    """rows・carried・missed・by_pref を埋める。"""
+    import prev_rows as pr
+    name = f"{res['dataset']}.csv"
+    rows = read_rows(res["dataset"])
+    res["rows"] = len(rows)
+    if not committed:
+        # コミットできなかった回は、予定していた行がすべて前回のまま残る
+        res["missed"] = res["planned"]
+        res["carried"] = len(rows)
+        res["by_pref"] = _by_pref(rows, lambda r: True, {True})
+        return
+    pending = pr.load_unverified_pending(name)
+    here = {pr.row_uid(name, r) for r in rows}
+    carried = here & pending
+    res["carried"] = len(carried)
+    res["by_pref"] = _by_pref(rows, lambda r: pr.row_uid(name, r), carried)
+    planned = read_json(PLANNED) or {}
+    if planned.get("run_id") == res["run_id"] and planned.get("attempt") == res["attempt"]:
+        res["missed"] = len(carried & set(planned.get("uids") or []))
+
+
+def finish(args):
+    path = result_path(args.run_id, args.attempt)
+    res = read_json(path)
+    fresh_file = res is None
+    if fresh_file:
+        res = _blank(args.run_id, args.attempt, args.workflow)
+        res["dataset"] = DATASETS.get(args.skill)
+        if args.reason == "lock_busy" and res["dataset"] is None and not args.skill:
+            res["dataset"] = schedule_dataset(_now().isoweekday())
+        # ロック中で実行しなかった回に、データの種類が分からなければ書かない
+        if args.reason == "lock_busy" and res["dataset"] is None:
+            return 0
+    res["workflow"] = args.workflow
+    if args.test:
+        res["test"] = True
+
+    committed = args.committed == 1
+    reason = args.reason or ("none" if committed else "unknown")
+    if reason not in REASONS:
+        reason = "unknown"
+
+    since = None
+    with contextlib.suppress(TypeError, ValueError):
+        since = datetime.fromisoformat(res["started_at"]).timestamp()
+    first = last = None
+    try:
+        first, last = _samples(since)
+        res["usage"] = {"start": _usage(first, True), "end": _usage(last, False)}
+    except Exception as e:                                   # noqa: BLE001
+        _warn("利用率", e)
+
+    if reason in ("session_error", "no_research"):
+        try:
+            reason = quota_reason(last) or reason
+        except Exception as e:                               # noqa: BLE001
+            _warn("利用枠の理由", e)
+
+    if reason == "lock_busy":
+        outcome = "skipped"
+    elif args.outcome:
+        outcome = args.outcome if args.outcome in OUTCOMES else "failed"
+    else:
+        outcome = "ok" if committed else "failed"
+
+    if reason == "lock_busy" or outcome == "noop":
+        for k in ("planned", "missed", "rows", "carried", "by_pref", "started_at"):
+            res[k] = None
+        res["usage"] = {"start": None, "end": None}
+    elif res["dataset"] and not fresh_file:
+        try:
+            _count(res, committed and outcome == "ok")
+        except Exception as e:                               # noqa: BLE001
+            _warn("行数", e)
+
+    if outcome == "ok" and committed:
+        # 一部だけ: (a) 利用枠の線に達して、予定の行が残った (b) 予定の行の多くが残った
+        try:
+            quota = quota_reason(last)
+        except Exception as e:                               # noqa: BLE001
+            quota = None
+            _warn("利用枠の線", e)
+        missed, planned = res["missed"], res["planned"]
+        if quota and missed:
+            outcome, reason = "partial", quota
+        elif planned and missed is not None and missed / planned >= partial_ratio():
+            outcome, reason = "partial", "none"
+
+    res.update(state="finished", outcome=outcome, reason=reason,
+               finished_at=_now().isoformat(timespec="seconds"))
+    write_json(path, res)
+    print(f"run={res['run_id']} attempt={res['attempt']} outcome={outcome} reason={reason}")
+    return 0
+
+
+def replaced_reason(args):
+    """session_error・no_research を、利用枠が原因と分かれば置き換えて出す。"""
+    reason = args.reason
+    if reason in ("session_error", "no_research"):
+        try:
+            import budget
+            reason = quota_reason(budget.meter(max_age=600)) or reason
+        except Exception as e:                               # noqa: BLE001
+            _warn("利用枠の理由", e)
+    print(reason)
+    return 0
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description="回の結果ファイルを書く")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    for name in ("start", "finish"):
+        q = sub.add_parser(name)
+        q.add_argument("--run-id", required=True)
+        q.add_argument("--attempt", required=True, type=int)
+        q.add_argument("--workflow", default="weekly-collect")
+        q.add_argument("--skill", default="")
+        q.add_argument("--test", action="store_true", help="動作確認の回（push しない）")
+        if name == "finish":
+            q.add_argument("--committed", type=int, choices=(0, 1), default=0)
+            q.add_argument("--reason", default="")
+            q.add_argument("--outcome", default="")
+    q = sub.add_parser("reason")
+    q.add_argument("--reason", required=True)
+    args = p.parse_args(argv)
+    return {"start": start, "finish": finish, "reason": replaced_reason}[args.cmd](args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -23,6 +23,7 @@
 | ------------------------------------- | ---------------------------------------- | ---------- |
 | `temp/` の直下（ファイルもディレクトリも） | 中身を含めて最後の更新から3日以上        | 打ち切られた回の `rows-*.jsonl` は**唯一残った調査結果**で、人が拾い直せる必要がある |
 | `.claude/logs/{routine,investigate,repair}_日付.log` | 最後の書き込みから30日以上 | 失敗の調査（`routine-investigate`）が直近を読む。要約は `docs/routine-postmortems.md` に残る |
+| `.claude/logs/result/*.json`          | 最後の書き込みから30日以上                | 回の結果の記録。比較に使うのは直近の数回 |
 | `.claude/logs/failed/<日時>/`         | 退避した日時から30日以上                 | 検証に落ちた回の生成物。調査が済めば不要 |
 | `data/.robots/` の中のファイル        | 最後の更新から7日以上                    | キャッシュの寿命は24時間（`robots_rules.CACHE_TTL_SEC`）。7日使われていなければ取り直すだけ |
 
@@ -76,6 +77,8 @@ RULES = [
     {"kind": "log", "dir": os.path.join(".claude", "logs"), "days": 30,
      "match": re.compile(r"^(routine|investigate|repair)_\d{4}-\d{2}-\d{2}\.log$").match,
      "age": "mtime", "files_only": True},
+    {"kind": "result", "dir": os.path.join(".claude", "logs", "result"), "days": 30,
+     "match": re.compile(r"^.*\.(json|tmp)$").match, "age": "mtime", "files_only": True},
     {"kind": "failed", "dir": os.path.join(".claude", "logs", "failed"), "days": 30,
      "match": lambda n: not n.startswith("."), "age": "name"},
     {"kind": "robots", "dir": os.path.join("data", ".robots"), "days": 7,

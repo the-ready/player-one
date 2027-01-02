@@ -78,6 +78,9 @@ def build(root):
     touch(f"{root}/.claude/logs/notes.txt", 400)                  # 名前の形が違う：触らない
     touch(f"{root}/.claude/logs/routine_2026-01-01.log.bak", 400)  # 同上
     touch(f"{root}/.claude/logs/.run.ABC123/state.json", 400)      # 実行中の状態：触らない
+    # result（回の結果ファイル）
+    touch(f"{root}/.claude/logs/result/1-1.json", 60)
+    touch(f"{root}/.claude/logs/result/2-1.json", 3)
     # failed
     touch(f"{root}/.claude/logs/failed/{STAMP_OLD}/data.csv", 1)   # 中身は新しいが、名前の日時が古い
     touch(f"{root}/.claude/logs/failed/{STAMP_NEW}/data.csv", 400)  # 中身は古いが、名前の日時が新しい
@@ -123,7 +126,7 @@ def test_apply_removes_only_old():
         for rel in ("temp/old.jsonl", "temp/edge-exactly.md", "temp/olddir",
                     ".claude/logs/routine_2026-01-01.log",
                     ".claude/logs/investigate_2026-01-01.log",
-                    ".claude/logs/repair_2026-01-01.log",
+                    ".claude/logs/repair_2026-01-01.log", ".claude/logs/result/1-1.json",
                     f".claude/logs/failed/{STAMP_OLD}", ".claude/logs/failed/odd-name",
                     "data/.robots/old.example.txt"):
             check(f"消える: {rel}", not exists(root, rel))
@@ -132,7 +135,7 @@ def test_apply_removes_only_old():
                     "temp/activedir/fresh.txt",
                     ".claude/logs/routine_2026-09-30.log",
                     ".claude/logs/investigate_2026-09-30.log",
-                    ".claude/logs/repair_2026-09-30.log",
+                    ".claude/logs/repair_2026-09-30.log", ".claude/logs/result/2-1.json",
                     f".claude/logs/failed/{STAMP_NEW}",
                     "data/.robots/new.example.txt", "data/.robots/_access.json"):
             check(f"残る: {rel}", exists(root, rel))

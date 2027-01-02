@@ -248,6 +248,19 @@ def _():
         or "回数か待ちの既定が違う"
 
 
+@check("ワークフローは、収集・修復・調査のスクリプトを exec で呼ぶ")
+def _():
+    # 取り消しや時間切れのシグナルがステップの先頭のプロセスにだけ届いても、
+    # スクリプトの後始末（結果ファイルの上書き）が動くようにする
+    for wf, script in (("weekly-collect", "claude-routine.sh"), ("routine-repair", "repair-routine.sh"),
+                       ("routine-investigate", "investigate-routine.sh")):
+        with open(os.path.join(ROOT, ".github", "workflows", wf + ".yml"), encoding="utf-8") as f:
+            text = f.read()
+        if f"run: exec .claude/scripts/{script}" not in text:
+            return f"{wf}.yml に exec が無い"
+    return True
+
+
 def main():
     fails = 0
     for name, fn in CHECKS:

@@ -1273,6 +1273,9 @@ python3 tools/budget.py --report --verbose                   # 工程別の内�
 **書き込みが起きた事実から機械的に導けるなら、機械が書く。** 工程名を添えたいときは、
 工程の切り替わりで `budget.py --phase "<工程名>"` を打っておけばよい。
 
+回がどう終わったか（結果・理由・未確認の行数）も、モデルに書かせず `claude-routine.sh` が
+`tools/routine_result.py` で `.claude/logs/result/` に残す（設計書 第13.8.4節）。
+
 ---
 
 ## 11. 並行して調べる —— サブエージェントの使い方

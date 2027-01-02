@@ -83,6 +83,8 @@ jobs:
           # 余裕を持って短くし、超過後も検証・push・ログ整理の時間を残す。
           ROUTINE_TIMEOUT_SEC: "10800"
           ROUTINE_PUSH: ${{ (github.event.inputs.push == 'false') && '0' || '1' }}
+          # 最優先の行のうち確認できなかった割合がこの値以上なら、結果を「一部だけ」にする。
+          RESULT_PARTIAL_RATIO: ${{ vars.RESULT_PARTIAL_RATIO || '0.50' }}
           # 「(自動選択)」を空文字列に読み替えたい場合、`cond && '' || x` という書き方は
           # 使えない——空文字列はfalsyなので && が真になっても直後の || がそれを
           # 飛び越して x 側を返してしまう（実際にこの書き方で「(自動選択)」という
@@ -90,7 +92,8 @@ jobs:
           # シミュレーションで検出した）。真の枝が常に非空文字列になるよう、
           # 「3つの実在スキルのどれかに含まれるか」で判定する形にしている。
           ROUTINE_SKILL: ${{ contains(fromJSON('["kanto-event-collector","kanto-live-collector","kanto-movie-collector"]'), github.event.inputs.routine_skill) && github.event.inputs.routine_skill || '' }}
-        run: .claude/scripts/claude-routine.sh
+        # exec: 取り消しや時間切れのシグナルをスクリプトに届け、後始末（結果ファイル）を動かす。
+        run: exec .claude/scripts/claude-routine.sh
 
       # **このステップが、収集結果を公開している唯一の経路である。**
       # pages.yml は workflow_run で起動されたとき、起動元の実行の head_sha を

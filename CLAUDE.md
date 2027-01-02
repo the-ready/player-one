@@ -57,6 +57,8 @@ python3 tools/run_all_tests_test.py # 一括ランナーが「0件」や実行�
 python3 tools/investigate_routine_test.py # 自動調査の5つの関門（通しの検証を含む）
 python3 tools/append_rows_test.py   # upsert（既存uidは増やさず更新）と持ち越し
 python3 tools/claude_routine_test.py # claude-routine.sh の通し（fetch・push の再試行と、失敗したら収集を始めないこと。写しの上で回す）
+python3 tools/routine_result_test.py # 回の結果ファイル（outcome・reason の決め方、予定の行の数え方、書き込まないこと）
+python3 tools/claude_routine_result_test.py # claude-routine.sh の終わり方ごとに結果ファイルが残ること（通し）
 python3 tools/roster_test.py        # 行の会場表記から名簿へ収穫を紐づける規則（横取り・取りこぼし）
 python3 tools/clean_workdirs_test.py # temp/・ログ・robots キャッシュの掃除（消してはいけないもの・ロック・routine への結線）
 python3 tools/backfill_parking_test.py # 駐車場の列の追加と、名簿の parking を文から埋める規則（確実なものだけ・上書きしない）
@@ -76,7 +78,7 @@ python3 tools/run_all_tests.py --with-data  # validate_data.py も併せて
 
 収集の起動の仕組み（`.claude/scripts/dispatch-routine.sh`・`install-dispatch-timer.sh`・`.claude/systemd/`・
 `weekly-collect.yml` の `on:`）を変えた回はこちらも回す。`.claude/scripts/claude-routine.sh` を変えた回は
-`python3 tools/claude_routine_test.py` を回す。
+`python3 tools/claude_routine_test.py` と `python3 tools/claude_routine_result_test.py` を回す。
 **起動時刻を持つのは Pi のタイマー1か所だけである**（予備起動を廃止し、3か所に散っていた定義を畳んだ。`docs/DESIGN.md` 第13.3節）。
 
 ```bash

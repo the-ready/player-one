@@ -495,6 +495,24 @@ def _plain_row(title="何も急がない公演"):
     return _row(title=title, start_date="2026-11-20", end_date="2026-11-20")
 
 
+@check("rotated_unverified は、読む側に入る記録を返すだけで何も書き換えない")
+def _():
+    today = date(2026, 10, 1)
+    r = _plain_row("確認できなかった公演")
+    with _Weeks() as w:
+        w.write_current([r])
+        with open(pr.unverified_pending_path("lives.csv"), "w", encoding="utf-8") as f:
+            f.write(json.dumps({"uid": _uid(r), "title": r["title"]}, ensure_ascii=False) + "\n")
+        before = {n: open(os.path.join(w.prev_dir, n), encoding="utf-8").read()
+                  for n in os.listdir(w.prev_dir)}
+        got = pr.rotated_unverified("lives.csv", [r], today)
+        after = {n: open(os.path.join(w.prev_dir, n), encoding="utf-8").read()
+                 for n in os.listdir(w.prev_dir)}
+    if [o["uid"] for o in got] != [_uid(r)]:
+        return f"記録が返らない: {got}"
+    return before == after or f"書き換えている: {sorted(before)} → {sorted(after)}"
+
+
 @check("持ち越した行は、翌週の棚卸しで受付欄を空にする前の tier（A）に戻る")
 def _():
     # 受付欄を空にすると tier の根拠ごと消える。それを打ち消せているかを見る
