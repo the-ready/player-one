@@ -58,6 +58,10 @@ tools/                        収集タスク用のスクリプト
   wave_gate_test.py           その判定の検証（ネットワーク不要）
   run_gate.py                 調べていない回（検索0・取得0／--init 未実行）をコミットさせない
   run_gate_test.py            その判定の検証（ネットワーク不要）
+  routine_result.py           回の結果（どう終わったか・未確認の行数・利用率）を .claude/logs/result/ に残す（DESIGN.md 第13.8.4節）
+  routine_result_test.py      その決め方の検証（ネットワーク不要）
+  claude_routine_test.py      claude-routine.sh の通し検証（git の再試行。偽の git・claude を使う）
+  claude_routine_result_test.py  終わり方ごとに結果ファイルが残ることの通し検証
   skill_brief.py              SKILL.md から読み手（子／親）に要る部分だけを抜く（第11.7.1・11.8節）
   skill_brief_test.py         抜粋が規則を落としていないかの検証（ネットワーク不要）
   fetch_page_test.py          その抽出規則の検証（ネットワーク不要）

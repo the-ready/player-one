@@ -103,7 +103,7 @@ jobs:
           INVESTIGATE_PUSH: ${{ (github.event.inputs.push == 'false') && '0' || '1' }}
           # Claude 自身の上限（秒）。上の timeout-minutes より余裕を持って短く。
           INVESTIGATE_TIMEOUT_SEC: "3600"
-        run: .claude/scripts/investigate-routine.sh
+        run: exec .claude/scripts/investigate-routine.sh
 
       # 修正が push された回だけ、公開を明示的に起動する。GITHUB_TOKEN による push は
       # pages.yml の push トリガーを発火しないため（第13.2節）。

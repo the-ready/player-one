@@ -52,6 +52,10 @@
 #   ROUTINE_SKILL        実行するスキルを固定する（既定は weekly-routine スキルの対応表から曜日で自動選択。
 #                        水〜金以外の曜日にcronで試験実行するときに使う。下記参照）
 #   ROUTINE_MODEL        使うモデルを固定する（既定は ROUTINE_SKILL に対応するモデルを自動選択）
+#   RESULT_PARTIAL_RATIO 予定の行のうち確認できなかった割合がこの値以上なら、結果を
+#                        「一部だけ」にする（既定 0.50）
+#
+# 回の結果は .claude/logs/result/<run_id>-<attempt>.json に残す（tools/routine_result.py）。
 #
 set -u
 set -o pipefail
@@ -148,6 +152,15 @@ LOG_DIR="$CLAUDE_DIR/logs"
 mkdir -p "$LOG_DIR" || { echo "ログディレクトリを作成できません: $LOG_DIR" >&2; exit 1; }
 LOG_FILE="$LOG_DIR/routine_$(date '+%Y-%m-%d').log"
 
+# 回の結果（tools/routine_result.py）に使う値。後始末の trap より前に決めておく。
+RESULT_RUN_ID="${GITHUB_RUN_ID:-local-$(date +%s)}"
+RESULT_ATTEMPT="${GITHUB_RUN_ATTEMPT:-1}"
+RESULT_TOOL="$CLAUDE_DIR/../tools/routine_result.py"
+RESULT_REASON=""      # 終了の理由。先に入った値を保つ
+RESULT_STARTED=0      # 1 なら、後始末で結果ファイルを書き上げる
+RESULT_COMMITTED=0    # 1 は、この回のコミットを作り、push まで済んだとき
+SYNC_FAILURE=env      # sync_with_origin が失敗した理由
+
 log() {
   local msg
   msg="[$(date '+%Y-%m-%d %H:%M:%S')] $*"
@@ -167,7 +180,39 @@ log_output() {
   return 0
 }
 
+set_reason() {
+  [ -n "$RESULT_REASON" ] || RESULT_REASON="$1"
+}
+
+# 結果ファイルの道具を呼ぶ。**失敗しても収集と公開は今までどおり進める**
+# （終了コードは常に 0。道具が無い・固まる・落ちる場合も同じ）。
+result_tool() {
+  local out rc
+  local -a limit=()
+  [ -f "$RESULT_TOOL" ] || return 0
+  command -v python3 >/dev/null 2>&1 || return 0
+  command -v timeout >/dev/null 2>&1 && limit=(timeout -k 10 60)
+  local -a args=("$@" --run-id "$RESULT_RUN_ID" --attempt "$RESULT_ATTEMPT" --skill "$ROUTINE_SKILL")
+  [ "$ROUTINE_PUSH" = "0" ] && args+=(--test)
+  out="$(${limit[@]+"${limit[@]}"} python3 "$RESULT_TOOL" "${args[@]}" 2>&1)"
+  rc=$?
+  if [ "$rc" -ne 0 ]; then
+    log "WARNING: 結果ファイルを書けませんでした（exit=$rc。収集には影響しません）"
+    log_output "$(printf '%s\n' "$out" | tail -n 20)"
+  fi
+  return 0
+}
+
+# 結果ファイルを書き上げる（1回だけ）。
+finish_result() {
+  [ "$RESULT_STARTED" -eq 1 ] || return 0
+  RESULT_STARTED=0
+  result_tool finish --reason "$RESULT_REASON" --committed "$RESULT_COMMITTED"
+}
+
 die() {
+  # 結果ファイルを書き始めた後の、理由の分からない失敗は「環境」とする
+  [ "$RESULT_STARTED" -eq 1 ] && set_reason env
   log "ERROR: $*"
   log "===== スクリプト異常終了 ====="
   exit 1
@@ -228,6 +273,7 @@ stop_probe_loop() {
 
 cleanup() {
   stop_probe_loop
+  finish_result
   if [ "$LOCK_HELD" -eq 1 ]; then
     rm -f "$LOCK_DIR/pid"
     rmdir "$LOCK_DIR" 2>/dev/null
@@ -239,7 +285,7 @@ cleanup() {
   fi
 }
 trap cleanup EXIT
-trap 'log "WARNING: シグナルを受け取ったため中断します"; exit 130' INT TERM
+trap 'log "WARNING: シグナルを受け取ったため中断します"; set_reason interrupted; exit 130' INT TERM
 
 log "===== スクリプト開始 ====="
 log "SCRIPT_DIR = $SCRIPT_DIR"
@@ -248,6 +294,9 @@ log "LOG_FILE   = $LOG_FILE"
 
 if ! acquire_lock; then
   log "別の実行が進行中のため、今回はスキップします（$LOCK_DIR）"
+  if [ "$CHECK_ENV_ONLY" = "0" ]; then
+    result_tool finish --reason lock_busy
+  fi
   log "===== スクリプト終了（スキップ） ====="
   exit 0
 fi
@@ -428,6 +477,39 @@ if [ "$CHECK_ENV_ONLY" = "1" ]; then
 fi
 
 # ============================================================
+# 実行するスキルを決め、回の結果を書き始める
+#
+# 同期より前に決めるのは、同期や push の事前確認で失敗した回にも「どの種類の回が、
+# なぜ失敗したか」を残すためである。曜日の対応表の説明は、下の「Claude Code の実行」
+# の節にある。
+# ============================================================
+SCHEDULE_BLOCK="$(awk '/^[[:space:]]*```schedule[[:space:]]*$/{f=1; next} /^[[:space:]]*```[[:space:]]*$/{f=0} f' "$ROUTINE_SKILL_FILE")"
+[ -n "$SCHEDULE_BLOCK" ] || die "${ROUTINE_SKILL_FILE} に \`\`\`schedule ブロック（曜日対応表）が見つかりません"
+
+find_schedule_row() {
+  # $1: 検索する列番号（1=曜日番号/other、2=スキル名） $2: 探す値
+  awk -v f="$1" -v v="$2" '$1 !~ /^#/ && $f == v { print; exit }' <<< "$SCHEDULE_BLOCK"
+}
+
+if [ -n "$ROUTINE_SKILL" ]; then
+  ROW="$(find_schedule_row 2 "$ROUTINE_SKILL")"
+  [ -n "$ROW" ] || die "ROUTINE_SKILL=${ROUTINE_SKILL} が ${ROUTINE_SKILL_FILE} の対応表にありません。表に行を追加してください"
+else
+  ROW="$(find_schedule_row 1 "$(date +%u)")"
+  # 定期実行の曜日でないのに「(自動選択)」で起動された回は、`other` 行に落とさず止める。
+  # 手動起動は `routine_skill` を明示する運用としている——2026-09-26（土）・27（日）の
+  # 手動起動は「(自動選択)」のまま `other` 行（events）に落ち、意図しないイベント収集が
+  # 2回走った一方で、ライブは週1回しか動いていなかった。`other` 行は対話セッションで
+  # 手順を読むときの既定として残す（weekly-routine/SKILL.md）。
+  [ -n "$ROW" ] || die "今日（曜日番号 $(date +%u)）は定期実行の曜日ではありません。手動で起動するときは workflow_dispatch の routine_skill でスキルを選んでください（「(自動選択)」は定期実行の曜日だけで使えます）"
+  ROUTINE_SKILL="$(awk '{print $2}' <<< "$ROW")"
+fi
+export ROUTINE_SKILL
+
+result_tool start
+RESULT_STARTED=1
+
+# ============================================================
 # git ヘルパ
 # ============================================================
 git_q() {
@@ -487,7 +569,8 @@ sync_with_origin() {
   #   2. 分岐していたら rebase を1回だけ試す（前回 push できなかったコミットが
   #      手元に残っている、というのが現実的に一番多い分岐の原因）
   #   3. 競合したら abort して失敗を返す。自動実行の中で競合の解決はしない
-  git_retry "origin/$BRANCH の取得" fetch --prune origin "$BRANCH" || return 1
+  git_retry "origin/$BRANCH の取得" fetch --prune origin "$BRANCH" \
+    || { SYNC_FAILURE=git_unreachable; return 1; }
 
   if git_q merge --ff-only "origin/$BRANCH"; then
     return 0
@@ -501,6 +584,7 @@ sync_with_origin() {
 
   log "ERROR: rebase に失敗しました（競合、または作業ツリーが汚れています）。中断します"
   git_q rebase --abort
+  SYNC_FAILURE=env
   return 1
 }
 
@@ -512,7 +596,7 @@ fi
 
 log "origin/$BRANCH を取得します"
 sync_with_origin \
-  || die "origin/$BRANCH に追いつけませんでした。ネットワーク・認証、または競合を手動で確認してください"
+  || { set_reason "$SYNC_FAILURE"; die "origin/$BRANCH に追いつけませんでした。ネットワーク・認証、または競合を手動で確認してください"; }
 log "最新の origin/$BRANCH を取り込みました（$(git -C "$REPO_DIR" rev-parse --short HEAD)）"
 
 # ============================================================
@@ -529,7 +613,7 @@ log "最新の origin/$BRANCH を取り込みました（$(git -C "$REPO_DIR" re
 if [ "$ROUTINE_PUSH" = "1" ]; then
   log "push 権限を事前確認します（--dry-run）"
   git_retry "push 権限の事前確認" push --dry-run origin "$BRANCH" \
-    || die "push 権限の事前確認に失敗しました。credential.helper / SSH鍵 / トークンの有効期限を確認してください（収集処理は実行せずに中断します）"
+    || { set_reason push_failed; die "push 権限の事前確認に失敗しました。credential.helper / SSH鍵 / トークンの有効期限を確認してください（収集処理は実行せずに中断します）"; }
 else
   log "ROUTINE_PUSH=0 のため push 権限の事前確認はスキップします"
 fi
@@ -601,28 +685,6 @@ fi
 # なお孫エージェントの禁止（CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=1）は曜日で
 # 変わらないので settings.json 側に置いたままにしてあり、ここでは扱わない。
 # ============================================================
-SCHEDULE_BLOCK="$(awk '/^[[:space:]]*```schedule[[:space:]]*$/{f=1; next} /^[[:space:]]*```[[:space:]]*$/{f=0} f' "$ROUTINE_SKILL_FILE")"
-[ -n "$SCHEDULE_BLOCK" ] || die "${ROUTINE_SKILL_FILE} に \`\`\`schedule ブロック（曜日対応表）が見つかりません"
-
-find_schedule_row() {
-  # $1: 検索する列番号（1=曜日番号/other、2=スキル名） $2: 探す値
-  awk -v f="$1" -v v="$2" '$1 !~ /^#/ && $f == v { print; exit }' <<< "$SCHEDULE_BLOCK"
-}
-
-if [ -n "$ROUTINE_SKILL" ]; then
-  ROW="$(find_schedule_row 2 "$ROUTINE_SKILL")"
-  [ -n "$ROW" ] || die "ROUTINE_SKILL=${ROUTINE_SKILL} が ${ROUTINE_SKILL_FILE} の対応表にありません。表に行を追加してください"
-else
-  ROW="$(find_schedule_row 1 "$(date +%u)")"
-  # 定期実行の曜日でないのに「(自動選択)」で起動された回は、`other` 行に落とさず止める。
-  # 手動起動は `routine_skill` を明示する運用としている——2026-09-26（土）・27（日）の
-  # 手動起動は「(自動選択)」のまま `other` 行（events）に落ち、意図しないイベント収集が
-  # 2回走った一方で、ライブは週1回しか動いていなかった。`other` 行は対話セッションで
-  # 手順を読むときの既定として残す（weekly-routine/SKILL.md）。
-  [ -n "$ROW" ] || die "今日（曜日番号 $(date +%u)）は定期実行の曜日ではありません。手動で起動するときは workflow_dispatch の routine_skill でスキルを選んでください（「(自動選択)」は定期実行の曜日だけで使えます）"
-  ROUTINE_SKILL="$(awk '{print $2}' <<< "$ROW")"
-fi
-export ROUTINE_SKILL
 
 DEFAULT_MODEL="$(awk '{print $3}' <<< "$ROW")"
 SUBAGENT_LIMIT="$(awk '{print $4}' <<< "$ROW")"
@@ -887,6 +949,7 @@ if [ "$CLAUDE_EXIT" -ne 0 ]; then
   log "ERROR: Claude Code が異常終了しました (exit=$CLAUDE_EXIT)"
   if [ "$CLAUDE_EXIT" -eq 124 ] || [ "$CLAUDE_EXIT" -eq 137 ]; then
     log "  → 実行が上限時間（${ROUTINE_TIMEOUT_SEC}秒）を超えたため打ち切られました"
+    set_reason timeout
   fi
 else
   log "Claude Code は正常終了しました (exit=0)"
@@ -945,9 +1008,13 @@ PYEXP
 )"
     fi
     log "  → data/ は触っていないので、退避も巻き戻しも行いません"
+    set_reason auth
     exit 1
     ;;
 esac
+
+# 認証でも時間切れでもないのにセッションが最後まで走らなかった
+[ "$RUN_OK" -eq 0 ] && set_reason session_error
 
 # ============================================================
 # 生成物の検証（コミットの門番）
@@ -1041,6 +1108,7 @@ run_gate_rc=$?
 log_output "$run_gate_out"
 if [ "$run_gate_rc" -eq 1 ]; then
   VERIFY_OK=0
+  set_reason no_research
   log "ERROR: python3 tools/run_gate.py --check が失敗しました（調べていない回はコミットしません）"
 else
   log "OK: python3 tools/run_gate.py --check"
@@ -1048,6 +1116,7 @@ fi
 
 run_check "python3 tools/validate_data.py" python3 tools/validate_data.py || VERIFY_OK=0
 run_check "python3 tools/diff_data.py" python3 tools/diff_data.py || VERIFY_OK=0
+[ "$VERIFY_OK" -eq 0 ] && set_reason verify_failed
 
 # ============================================================
 # 失敗時：生成物を退避して data/ を HEAD に戻す
@@ -1183,7 +1252,8 @@ commit_and_push() {
   fi
   log "コミットしました: $msg"
 
-  push_with_retry
+  push_with_retry || return 1
+  RESULT_COMMITTED=1
 }
 
 # ============================================================
@@ -1194,6 +1264,7 @@ EXIT_CODE=0
 if [ "$RUN_OK" -eq 1 ] && [ "$VERIFY_OK" -eq 1 ]; then
   log "実行と検証がどちらも通りました。コミットと push に進みます"
   if ! commit_and_push; then
+    set_reason push_failed
     EXIT_CODE=1
   fi
 else

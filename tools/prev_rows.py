@@ -774,6 +774,8 @@ def load_unverified_pending(name):
 def _rotate_unverified(name, new_rows, today):
     """pending を、翌週の `--worklist` が読む形に変換して置き換える。`take_snapshot()` が呼ぶ。
 
+    中身の計算は `rotated_unverified()`（書き込まない）にある。
+
     **`.prev/` のスナップショットを上書きする前に呼ぶこと。** carry-rest の行の
     tier は、受付欄を空にする前の値（＝いまの `.prev/` にある行）で判定する。
 
@@ -790,6 +792,23 @@ def _rotate_unverified(name, new_rows, today):
     その回のまま残る（gitignore 対象のため）。次の入れ替えでは、その回の pending を
     巻き戻したCSVに当てることになり、1週ぶん補正が粗くなる。ただし tier は
     「いまの行」と同じ行から判定されるので、**膨らむ方向には崩れない**。
+    """
+    out = rotated_unverified(name, new_rows, today)
+    pending_path = unverified_pending_path(name)
+    read_path = unverified_path(name)
+    if out:
+        _write_uid_jsonl(read_path, out)
+    elif os.path.exists(read_path):
+        os.remove(read_path)
+    if os.path.exists(pending_path):
+        os.remove(pending_path)
+    return len(out)
+
+
+def rotated_unverified(name, new_rows, today):
+    """次の `--worklist` が読むことになる記録（uid・tier・理由）を返す。**何も書き込まない。**
+
+    `_rotate_unverified()` と、回の開始時に最優先の行を数える `routine_result.py` が使う。
     """
     pending_path = unverified_pending_path(name)
     read_path = unverified_path(name)
@@ -820,14 +839,7 @@ def _rotate_unverified(name, new_rows, today):
             tier, reasons = tier_of(name, old_by_uid.get(u) or row, today)
         out.append({"uid": u, "title": obj.get("title") or row.get("title", ""),
                     "tier": tier, "reasons": reasons})
-
-    if out:
-        _write_uid_jsonl(read_path, out)
-    elif os.path.exists(read_path):
-        os.remove(read_path)
-    if os.path.exists(pending_path):
-        os.remove(pending_path)
-    return len(out)
+    return out
 
 
 def _current_uids(name):

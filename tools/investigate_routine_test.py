@@ -478,7 +478,7 @@ def _wf(name):
 def _():
     # exit 127 の直接の再発防止。パスを書き換えたまま置き忘れたら、ここで落ちる。
     s = _wf("routine-investigate.yml")
-    refs = re.findall(r"run:\s*(\.claude/scripts/[\w.-]+\.sh)", s)
+    refs = re.findall(r"run:\s*(?:exec\s+)?(\.claude/scripts/[\w.-]+\.sh)", s)
     if not refs:
         return "スクリプトを実行するステップが見つからない"
     missing = [r for r in refs if not os.path.exists(os.path.join(ROOT, r))]

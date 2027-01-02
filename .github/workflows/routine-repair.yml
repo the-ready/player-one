@@ -66,7 +66,7 @@ jobs:
           FAILED_RUN_URL: ${{ github.event.workflow_run.html_url }}
           FAILED_RUN_NAME: ${{ github.event.workflow_run.name }}
           FAILED_RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
-        run: .claude/scripts/repair-routine.sh
+        run: exec .claude/scripts/repair-routine.sh
 
       # weekly-collect.yml と同じ理由（docs/DESIGN.md 第13.2節）。この実行自体が
       # workflow_run で起動されており、workflow_run 起動の実行が push できても
