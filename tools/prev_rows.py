@@ -1040,7 +1040,7 @@ def cmd_carry_rest(name, rows, args):
     # 「`--init` を今日実行したデータセット」だけを見るのと同じ理由で、
     # 対象をその日の収集に閉じる。
     #
-    # 前日も許すのは diff_data.py と同じ理由（実行の上限は6時間で、日をまたぐ）。
+    # 前日も許すのは diff_data.py と同じ理由（実行の上限は3時間で、日をまたぐ）。
     taken = prev_taken_at(name)
     if not args.force and taken not in (today, today - timedelta(days=1)):
         print(f"# {name}: 今回の実行で --init していないので何もしません"

@@ -445,7 +445,7 @@ def is_noop(res, today):
     if res.get("note") or res.get("prev_count", 0) == 0:
         return False                     # 前回データが無い回（初回）は判定しない
     taken = prev_taken_at(res["dataset"])
-    # `today` ちょうどではなく、前日も許容する。実行の上限は6時間
+    # `today` ちょうどではなく、前日も許容する。実行の上限は3時間
     # （`ROUTINE_TIMEOUT_SEC`）あり、`--init`（＝ taken が記録される時点）が
     # 深夜0時をまたいで終わると、`diff_data.py` を実行する日付が1日進んで
     # `taken != today` になり、この検査自体が黙って外れる。週次実行という
