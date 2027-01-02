@@ -538,6 +538,80 @@ def _():
     return target in repair or "routine-repair.yml が investigate を起動していない"
 
 
+DISPATCHING = ("weekly-collect.yml", "routine-repair.yml", "routine-investigate.yml")
+
+
+def _dispatch_step(name):
+    """「公開を明示的に起動する」ステップの run: の中身を、字下げを外して返す。"""
+    lines = _wf(name).splitlines()
+    at = next(i for i, x in enumerate(lines) if x.strip() == "- name: 公開を明示的に起動する")
+    run = next(i for i in range(at, len(lines)) if lines[i].strip() == "run: |")
+    indent = len(lines[run]) - len(lines[run].lstrip()) + 2
+    body = []
+    for x in lines[run + 1:]:
+        if x.strip() and len(x) - len(x.lstrip()) < indent:
+            break
+        body.append(x[indent:])
+    return "\n".join(body).rstrip() + "\n"
+
+
+@check("結線: 3 つのワークフローの公開の起動は同じ文面")
+def _():
+    steps = {n: _dispatch_step(n) for n in DISPATCHING}
+    if len(set(steps.values())) != 1:
+        return "文面がそろっていない"
+    s = next(iter(steps.values()))
+    return ("|| code=000" in s and "--max-time 30" in s) or "|| code=000 か --max-time 30 が無い"
+
+
+def _run_dispatch(codes):
+    """起動のステップを bash -e で走らせる。curl と sleep は偽物。codes は呼ぶごとの応答
+    （"000" は curl 自体の失敗）。戻り値は (終了コード, 呼んだ回数, 待った秒数, 出力)。"""
+    tmp = tempfile.mkdtemp(prefix="dispatch_step_")
+    _write(tmp, "codes", "".join(c + "\n" for c in codes))
+    body = _dispatch_step("weekly-collect.yml").replace("${{ github.repository }}", "o/r")
+    body = body.replace("/tmp/pages-dispatch-response.txt", os.path.join(tmp, "response"))
+    stubs = (
+        "git() { echo new-sha; }\n"
+        f"sleep() {{ echo \"$1\" >> '{tmp}/sleeps'; }}\n"
+        f"curl() {{ echo x >> '{tmp}/calls'; n=$(wc -l < '{tmp}/calls'); "
+        f"c=$(sed -n \"${{n}}p\" '{tmp}/codes'); printf '%s' \"$c\"; [ \"$c\" != 000 ]; }}\n"
+    )
+    p = subprocess.run(["bash", "-e", "-c", stubs + body], capture_output=True, text=True,
+                       check=False, timeout=60, env=dict(os.environ, BEFORE_SHA="old-sha", GH_TOKEN="x"))
+
+    def lines(name):
+        try:
+            with open(os.path.join(tmp, name), encoding="utf-8") as f:
+                return f.read().split()
+        except FileNotFoundError:
+            return []
+    return p.returncode, len(lines("calls")), lines("sleeps"), p.stdout + p.stderr
+
+
+@check("公開の起動: 通信の失敗・429・5xx はやり直して、204 で終わる")
+def _():
+    rc, calls, sleeps, out = _run_dispatch(["000", "502", "429", "204"])
+    if (rc, calls, sleeps) != (0, 4, ["10", "30", "90"]):
+        return f"rc={rc} calls={calls} sleeps={sleeps}\n{out}"
+    return "pages-dispatch-failed" not in out or "成功したのに警告が出る"
+
+
+@check("公開の起動: 全部失敗しても成功で終わり、警告を1つ出す")
+def _():
+    rc, calls, sleeps, out = _run_dispatch(["000", "000", "503", "000"])
+    if (rc, calls) != (0, 4):
+        return f"rc={rc} calls={calls}\n{out}"
+    return out.count("::warning title=pages-dispatch-failed::") == 1 or out
+
+
+@check("公開の起動: 401 や 422 はやり直さない")
+def _():
+    rc, calls, sleeps, out = _run_dispatch(["422", "204"])
+    return (rc, calls, sleeps) == (0, 1, []) and "pages-dispatch-failed" in out \
+        or f"rc={rc} calls={calls}\n{out}"
+
+
 def main():
     if not os.path.exists(SCRIPT):
         print(f"✗ スクリプトが見つかりません: {SCRIPT}")
